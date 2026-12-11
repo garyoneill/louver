@@ -12,6 +12,7 @@
 <p align="center">
   <a href="https://github.com/garyoneill/louver/releases/latest/download/Louver-1.0.dmg"><img src="https://img.shields.io/badge/Download_for_macOS-2f6df6?style=for-the-badge&logo=apple&logoColor=white" alt="Download for macOS"></a>
   <a href="https://github.com/garyoneill/louver"><img src="https://img.shields.io/badge/Star_on_GitHub-24292f?style=for-the-badge&logo=github&logoColor=white" alt="Star on GitHub"></a>
+  <a href="https://buymeacoffee.com/garyoneill"><img src="https://img.shields.io/badge/Buy_me_a_coffee-24292f?style=for-the-badge&logo=buymeacoffee&logoColor=FFDD00" alt="Buy me a coffee"></a>
 </p>
 
 <p align="center">
@@ -25,6 +26,7 @@
   <a href="#install">Install</a> ·
   <a href="docs/GUIDE.md">User guide</a> ·
   <a href="#questions">Questions</a> ·
+  <a href="#support-louver">Support</a> ·
   <a href="https://louver.app">louver.app</a>
 </p>
 
@@ -61,65 +63,60 @@ Hold Right ⌥ and press one key. The keys sit roughly where the window goes:
 
 You can change any of them, and use Caps Lock as the trigger key instead of Right ⌥.
 
-## Fill the other side, then switch between them
+## Fill the other side with Snap Assist
 
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <img src="docs/images/snap-assist.png" alt="Snap Assist: after a window is snapped, the free side offers the other windows as numbered cards.">
-      <p><b>Snap Assist</b><br>After a snap, the empty side shows your other windows. Press a
-      number, use the arrow keys and Return or just click one. Larger and Smaller then resize
-      both windows together.</p>
-    </td>
-    <td width="50%" valign="top">
-      <img src="docs/images/app-switcher.png" alt="The App Switcher: a row of app icons with Notes selected and its windows listed underneath.">
-      <p><b>App Switcher</b><br>Hold Right ⌘ and tap ← or → through your apps, then let go.
-      Press ↓ for one of an app's windows, or type part of a name. Apps whose windows are
-      minimised or on another desktop are in the list too.</p>
-    </td>
-  </tr>
-</table>
+After a snap, the empty side shows your other windows. Press a number, use the arrow keys and
+Return or just click one. That's a split screen in two keystrokes, and Larger and Smaller then
+resize both windows together.
 
-While the App Switcher is open, Q quits the app you're on, H hides it, W closes a window and M
-minimises it. It never asks for Screen Recording.
+<p align="center">
+  <img src="docs/images/snap-assist.png" width="560" alt="Snap Assist: after a window is snapped, the free side offers the other windows as numbered cards.">
+</p>
+
+## Switch apps with your right hand
+
+Hold Right ⌘ and tap ← or → through your apps, then let go. Press ↓ for one of an app's windows,
+or type part of a name. Apps whose windows are minimised or on another desktop are in the list
+too. While it's open, Q quits the app you're on, H hides it, W closes a window and M minimises
+it. It never asks for Screen Recording.
+
+<p align="center">
+  <img src="docs/images/app-switcher.png" width="560" alt="The App Switcher: a row of app icons with Notes selected and its windows listed underneath.">
+</p>
 
 ## Learn it in a minute
 
-<img src="docs/images/welcome-tour.png" width="420" align="right" alt="The welcome tour's last page: two large keys, Right Option lit blue and a left arrow, with 'Now press ←' under them and a progress bar for Snap, Switch and Centre.">
-
 The first time you open Louver, a short tour gets it working and then has you try it. It asks
-for the one permission Louver needs and opens the right page of System Settings for you.
+for the one permission Louver needs and opens the right page of System Settings for you. Then it
+shows one shortcut at a time on large keys that light up as you press them on your own keyboard.
 
-Then it shows one shortcut at a time on large keys that light up as you press them on your own
-keyboard. Snap the tour's window to a side, open the App Switcher and centre the window. Those
-are the three things you'll use most.
-
-<br clear="right">
+<p align="center">
+  <img src="docs/images/welcome-tour.png" width="480" alt="The welcome tour's last page: two large keys, Right Option lit blue and a left arrow, with 'Now press ←' under them and a progress bar for Snap, Switch and Centre.">
+</p>
 
 ## Or use the mouse
 
-<img src="docs/images/menu-bar-panel.png" width="400" align="right" alt="The menu bar panel: a picture of the screen with the front window on it, snap places below and switches for Drag to Snap, App Switcher and Dim Others.">
-
 Click the menu bar icon and point at a place. A small picture of your screen shows where the
-front window will go before you click.
-
-You can also drag a window to an edge or corner of the screen to snap it, with a preview of
-where it will land. Hold Right ⌥ to drag a window from anywhere inside it, or right-click and
+front window will go before you click. You can also drag a window to an edge or corner of the
+screen to snap it, or hold Right ⌥ to drag a window from anywhere inside it and right-click and
 drag to resize it.
 
-Settings has the rest. Dim Other Windows fades everything except the window you're using.
-Right ⌘ ⇧ and an arrow jumps to the nearest window in that direction. You can add gaps between
-snapped windows and tell Louver to leave certain apps alone. Raycast, Shortcuts and scripts
-can drive it with links such as `louver://snap/left-half`.
-
-<br clear="right">
+<p align="center">
+  <img src="docs/images/menu-bar-panel.png" width="360" alt="The menu bar panel: a picture of the screen with the front window on it, snap places below and switches for Drag to Snap, App Switcher and Dim Others.">
+</p>
 
 ## Settings that look like the rest of your Mac
 
-<img src="docs/images/settings-shortcuts.png" alt="Settings, on the Shortcuts page: a picture of the keyboard with each shortcut on its key, and the choice of which side keeps the macOS shortcuts.">
-
 Choose which side of the keyboard keeps the macOS shortcuts and Louver's move to the other side
-by themselves. The keyboard picture comes in a UK or US layout, in light or dark mode.
+by themselves. You can also dim every window except the one you're using, add gaps between
+snapped windows and tell Louver to leave certain apps alone.
+
+Raycast, Shortcuts and scripts can drive Louver with links, for example
+`louver://snap/left-half`.
+
+<p align="center">
+  <img src="docs/images/settings-shortcuts.png" width="760" alt="Settings, on the Shortcuts page: a picture of the keyboard with each shortcut on its key, and the choice of which side keeps the macOS shortcuts.">
+</p>
 
 ## Install
 
@@ -184,13 +181,16 @@ Bug reports, ideas and pull requests are welcome. Please run `Scripts/test.sh` a
 change in the app before sending it. [CONTRIBUTING](CONTRIBUTING.md) has the rest, and the
 [roadmap](ROADMAP.md) lists what might come next.
 
+## Support Louver
+
+Louver is free. If it earns its place in your menu bar, a star helps other Mac users find it,
+and a coffee helps keep it going.
+
+<p align="center">
+  <a href="https://github.com/garyoneill/louver"><img src="https://img.shields.io/badge/Star_on_GitHub-24292f?style=for-the-badge&logo=github&logoColor=white" alt="Star on GitHub"></a>
+  <a href="https://buymeacoffee.com/garyoneill"><img src="https://img.shields.io/badge/Buy_me_a_coffee-24292f?style=for-the-badge&logo=buymeacoffee&logoColor=FFDD00" alt="Buy me a coffee"></a>
+</p>
+
 ## Licence
 
 Louver is free and open source under the [MIT License](LICENSE). © 2026 Gary O’Neill.
-
-<br>
-
-<p align="center">
-  If Louver earns its place in your menu bar, a star helps other Mac users find it.<br><br>
-  <a href="https://github.com/garyoneill/louver"><img src="https://img.shields.io/badge/Star_on_GitHub-24292f?style=for-the-badge&logo=github&logoColor=white" alt="Star on GitHub"></a>
-</p>
