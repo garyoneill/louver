@@ -6,13 +6,14 @@
 
 <p align="center">
   <b>Snap windows and switch apps without leaving the keyboard.</b><br>
-  A free, open-source menu bar app for macOS.
+  A free and open source window manager for macOS.
 </p>
 
 <p align="center">
   <a href="https://github.com/garyoneill/louver/releases/latest/download/Louver-1.0.dmg"><img src="https://img.shields.io/badge/Download_for_macOS-2f6df6?style=for-the-badge&logo=apple&logoColor=white" alt="Download for macOS"></a>
   <a href="https://github.com/garyoneill/louver"><img src="https://img.shields.io/badge/Star_on_GitHub-24292f?style=for-the-badge&logo=github&logoColor=white" alt="Star on GitHub"></a>
   <a href="https://buymeacoffee.com/garyoneill"><img src="https://img.shields.io/badge/Buy_me_a_coffee-24292f?style=for-the-badge&logo=buymeacoffee&logoColor=FFDD00" alt="Buy me a coffee"></a>
+  <a href="https://x.com/garyoneill"><img src="https://img.shields.io/badge/Follow_on_X-24292f?style=for-the-badge&logo=x&logoColor=white" alt="Follow on X"></a>
 </p>
 
 <p align="center">
@@ -183,12 +184,13 @@ change in the app before sending it. [CONTRIBUTING](CONTRIBUTING.md) has the res
 
 ## Support Louver
 
-Louver is free. If it earns its place in your menu bar, a star helps other Mac users find it,
-and a coffee helps keep it going.
+Louver is free. If it earns its place on your Mac, a star helps other Mac users find it and a
+coffee helps keep it going. You can also follow me on X.
 
 <p align="center">
   <a href="https://github.com/garyoneill/louver"><img src="https://img.shields.io/badge/Star_on_GitHub-24292f?style=for-the-badge&logo=github&logoColor=white" alt="Star on GitHub"></a>
   <a href="https://buymeacoffee.com/garyoneill"><img src="https://img.shields.io/badge/Buy_me_a_coffee-24292f?style=for-the-badge&logo=buymeacoffee&logoColor=FFDD00" alt="Buy me a coffee"></a>
+  <a href="https://x.com/garyoneill"><img src="https://img.shields.io/badge/Follow_on_X-24292f?style=for-the-badge&logo=x&logoColor=white" alt="Follow on X"></a>
 </p>
 
 ## Licence
