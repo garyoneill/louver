@@ -64,7 +64,7 @@ final class AppSettings: ObservableObject {
     /// Once a day, ask louver.app whether there's a newer version (see UpdateChecker).
     @Published var checksForUpdates: Bool { didSet { defaults.set(checksForUpdates, forKey: Keys.updates) } }
     /// When the daily check finds a newer release, download and install it without asking,
-    /// and reopen Louver once the Mac has been left alone for a minute.
+    /// and reopen Louver once the Mac has been left alone for a minute. On unless switched off.
     @Published var installsUpdatesAutomatically: Bool { didSet { defaults.set(installsUpdatesAutomatically, forKey: Keys.autoUpdate) } }
     /// Louver's icon in the Dock as well as the menu bar.
     @Published var showInDock: Bool { didSet { defaults.set(showInDock, forKey: Keys.showInDock) } }
@@ -124,10 +124,10 @@ final class AppSettings: ObservableObject {
     private init() {
         defaults.register(defaults: [
             Keys.keyboardSnapping: true, Keys.dragSnap: true, Keys.appSwitching: true, Keys.mouseMove: true, Keys.cheatSheet: true,
-            Keys.snapAssist: true, Keys.updates: true,
+            Keys.snapAssist: true, Keys.updates: true, Keys.autoUpdate: true,
             // Windows meet edge to edge unless you ask for a gap (Settings › Snapping).
             Keys.windowGap: Self.defaultWindowGap,
-            Keys.dim: false, Keys.dimAmount: Self.defaultDimAmount, Keys.showInDock: true,
+            Keys.dim: false, Keys.dimAmount: Self.defaultDimAmount, Keys.showInDock: false,
         ])
         isPaused = defaults.bool(forKey: Keys.paused)
         keyboardSnappingEnabled = defaults.bool(forKey: Keys.keyboardSnapping)
@@ -296,9 +296,9 @@ final class AppSettings: ObservableObject {
         windowGap = Self.defaultWindowGap
         dimInactiveWindows = false
         dimAmount = Self.defaultDimAmount
-        showInDock = true
+        showInDock = false
         checksForUpdates = true
-        installsUpdatesAutomatically = false
+        installsUpdatesAutomatically = true
         mouseMoveEnabled = true
         snapAssistEnabled = true
         keyboardShape = KeyboardLayout.physicalShape

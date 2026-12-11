@@ -19,6 +19,12 @@ if ! xcodebuild -version >/dev/null 2>&1 && [ -d /Applications/Xcode.app ]; then
   export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 fi
 
+VERSION="$(sed -n 's/.*MARKETING_VERSION = \([0-9.]*\);.*/\1/p' Louver.xcodeproj/project.pbxproj | head -1)"
+echo "▸ Louver $VERSION"
+if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
+  echo "  (v$VERSION is already tagged: installed copies only take a release whose version is newer.)"
+fi
+
 rm -rf "$OUT" && mkdir -p "$OUT"
 
 echo "▸ Archiving…"
@@ -43,10 +49,13 @@ xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportPath "$OUT/upload" \
 
 echo "▸ Waiting for Apple (usually a few minutes)…"
 for attempt in $(seq 1 60); do
-  if xcodebuild -exportNotarizedApp -archivePath "$ARCHIVE" -exportPath "$DONE" >/dev/null 2>&1; then
+  if xcodebuild -exportNotarizedApp -archivePath "$ARCHIVE" -exportPath "$DONE" > "$OUT/notary.log" 2>&1; then
     break
   fi
-  [ "$attempt" = 60 ] && { echo "✗ Apple hasn't finished after 30 minutes. Run this script's last steps again later."; exit 1; }
+  if grep -qiE "invalid|rejected" "$OUT/notary.log"; then
+    echo "✗ Apple rejected it:"; grep -iE "error|invalid|rejected" "$OUT/notary.log" | head -20; exit 1
+  fi
+  [ "$attempt" = 60 ] && { echo "✗ Apple hasn't finished after 30 minutes. Last answer:"; tail -5 "$OUT/notary.log"; exit 1; }
   sleep 30
 done
 APP="$DONE/Louver.app"

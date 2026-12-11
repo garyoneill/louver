@@ -386,7 +386,7 @@ final class AppSwitcherHUD {
             if let windows = content.windows {
                 if windows.indices.contains(content.selectedWindow) {
                     let window = windows[content.selectedWindow]
-                    text = "\(window.title)\(window.isMinimized ? ", minimized" : ""), window \(content.selectedWindow + 1) of \(windows.count), \(app)"
+                    text = "\(window.title)\(window.isMinimized ? ", minimised" : ""), window \(content.selectedWindow + 1) of \(windows.count), \(app)"
                 } else {
                     text = "\(app), no windows on this desktop"
                 }
@@ -526,7 +526,7 @@ private final class SwitcherChipView: SwitcherHoverView {
         iconView.imageScaling = .scaleProportionallyUpOrDown
         titleLabel.font = Self.font
         titleLabel.lineBreakMode = .byTruncatingMiddle
-        markView.image = NSImage(systemSymbolName: "minus.circle.fill", accessibilityDescription: "Minimized")?
+        markView.image = NSImage(systemSymbolName: "minus.circle.fill", accessibilityDescription: "Minimised")?
             .withSymbolConfiguration(.init(pointSize: 11, weight: .medium))
         markView.contentTintColor = .secondaryLabelColor
         markView.imageScaling = .scaleNone
@@ -547,7 +547,7 @@ private final class SwitcherChipView: SwitcherHoverView {
         let markSpace = minimized ? Self.markGap + Self.markSize : 0
         titleLabel.frame = NSRect(x: titleX, y: ((h - 17) / 2).rounded(), width: bounds.width - titleX - markSpace - Self.trailing + 4, height: 17)
         markView.frame = NSRect(x: bounds.width - Self.trailing - Self.markSize, y: 0, width: Self.markSize, height: h)
-        setAccessibilityLabel(minimized ? "\(window.title), minimized" : window.title)
+        setAccessibilityLabel(minimized ? "\(window.title), minimised" : window.title)
         setSelected(false)
     }
 

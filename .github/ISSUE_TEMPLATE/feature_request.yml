@@ -1,0 +1,16 @@
+name: Idea or request
+description: Something Louver could do, or do better.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like Louver to do?
+      description: The situation you're in and what would help. A picture or a sketch is welcome.
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: How do you do it today?
+      description: Another app, a workaround or by hand.

@@ -54,10 +54,10 @@ struct SwitcherPane: View {
             Section {
                 keys(["←", "→"], "Move Through Apps", "Hold an arrow to keep moving. Let go of \(trigger) to switch.")
                 keys(["↓", "↑"], "Show an App’s Windows", "← and → then move through them. ↑ goes back to apps.")
-                keys(["A – Z"], "Search", "Type part of an app’s name or a window’s title.")
-                keys(["1 – 9"], "Jump to an App", "By its place in the row.")
+                keys(["A to Z"], "Search", "Type part of an app’s name or a window’s title.")
+                keys(["1 to 9"], "Jump to an App", "By its place in the row.")
                 keys(["Q", "H"], "Quit or Hide the App", nil)
-                keys(["W", "M"], "Close or Minimize the Window", "M also brings a minimized window back.")
+                keys(["W", "M"], "Close or Minimise the Window", "M also brings a minimised window back.")
                 keys(["↩"], "Switch Now", nil)
                 keys(["esc"], "Cancel", "Clears the search, or closes without switching.")
             } header: {

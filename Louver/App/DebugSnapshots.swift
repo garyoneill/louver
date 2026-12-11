@@ -6,6 +6,27 @@ import SwiftUI
 /// quits. Lets UI be reviewed without Screen Recording permission. Not compiled in Release.
 @MainActor
 enum DebugSnapshots {
+    /// `LOUVER_DEMO_WINDOW=1` shows only the welcome page in a window (no shortcuts, no menu
+    /// bar icon) so its animation can be watched and recorded. Prints the window's number.
+    private static var demoWindow: NSWindow?
+    static func showDemoIfRequested(permissions: PermissionsManager) -> Bool {
+        guard ProcessInfo.processInfo.environment["LOUVER_DEMO_WINDOW"] != nil else { return false }
+        if ProcessInfo.processInfo.environment["LOUVER_SNAPSHOT_APPEARANCE"] == "dark" { NSApp.appearance = NSAppearance(named: .darkAqua) }
+        let hosting = NSHostingController(rootView: OnboardingView(permissions: permissions, initialStep: 0, onDone: {}))
+        hosting.sizingOptions = []
+        let window = NSWindow(contentViewController: hosting)
+        window.styleMask = [.titled, .fullSizeContentView]
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
+        window.setContentSize(NSSize(width: 640, height: 600))
+        window.setFrameOrigin(NSPoint(x: 40, y: 40))
+        window.orderFrontRegardless()
+        demoWindow = window
+        print("DEMO_WINDOW \(window.windowNumber)")
+        fflush(stdout)
+        return true
+    }
+
     static func runIfRequested(settings: AppSettings, permissions: PermissionsManager) -> Bool {
         guard let dir = ProcessInfo.processInfo.environment["LOUVER_SNAPSHOT_DIR"] else { return false }
         let out = URL(fileURLWithPath: dir)
@@ -18,6 +39,10 @@ enum DebugSnapshots {
             ("onboarding-2", AnyView(OnboardingView(permissions: permissions, initialStep: 1, onDone: {})), NSSize(width: 640, height: 600)),
             ("onboarding-3", AnyView(OnboardingView(permissions: permissions, initialStep: 2, onDone: {})), NSSize(width: 640, height: 600)),
             ("onboarding-3-done", AnyView(OnboardingView(permissions: permissions, initialStep: 2, previewCelebration: true, onDone: {})), NSSize(width: 640, height: 600)),
+            ("onboarding-3-held", AnyView(OnboardingView(permissions: permissions, initialStep: 2, previewHeld: true, onDone: {})), NSSize(width: 640, height: 600)),
+            // The try-it page's keys while the first is held, and once the task is done.
+            ("lesson-held", AnyView(LessonKeys(binding: KeyBinding(trigger: .rightOption, keyCode: KeyCode.leftArrow), held: true, succeeded: false).padding(30)), NSSize(width: 360, height: 190)),
+            ("lesson-done", AnyView(LessonKeys(binding: KeyBinding(trigger: .rightOption, keyCode: KeyCode.leftArrow), held: false, succeeded: true).padding(30)), NSSize(width: 360, height: 190)),
             ("menu", AnyView(MenuPanelView(settings: settings, permissions: permissions, conflicts: ConflictDetector(), secureInput: SecureInputMonitor(),
                                            actions: MenuPanelActions(snap: { _ in }, openSettings: {}, openAccessibility: {}, quit: {}), previewActive: true)
                 .background(.regularMaterial)), NSSize(width: 356, height: 700)),

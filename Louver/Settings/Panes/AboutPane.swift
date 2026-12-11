@@ -38,7 +38,7 @@ struct AboutPane: View {
                 LabeledContent("Source Code") {
                     Link(AppInfo.source, destination: AppInfo.sourceURL)
                 }
-                LabeledContent("License") {
+                LabeledContent("Licence") {
                     Text("Free and open source, MIT")
                 }
             } footer: {
@@ -84,6 +84,9 @@ struct AboutPane: View {
             Section {
                 PaneControlRow(label: "Welcome Tour", detail: "Go through the welcome tour again.") {
                     Button { AppInfo.showWelcomeTour() } label: { RowButtonLabel("Open") }
+                }
+                PaneControlRow(label: "Like Louver?", detail: "A star on GitHub helps other Mac users find it.") {
+                    Button { AppInfo.openSource() } label: { RowButtonLabel("Star") }
                 }
             }
         }

@@ -23,7 +23,7 @@ enum ShortcutConflicts {
         KeyCode.c: "copy", KeyCode.v: "paste", KeyCode.x: "cut", KeyCode.z: "undo", KeyCode.a: "select all",
         KeyCode.s: "save", KeyCode.f: "open Find", KeyCode.q: "quit apps", KeyCode.w: "close windows",
         KeyCode.t: "open new tabs", KeyCode.n: "create new documents", KeyCode.o: "open files", KeyCode.p: "print",
-        KeyCode.h: "hide apps", KeyCode.m: "minimize windows", KeyCode.r: "reload",
+        KeyCode.h: "hide apps", KeyCode.m: "minimise windows", KeyCode.r: "reload",
         KeyCode.tab: "open the App Switcher", KeyCode.space: "open Spotlight",
         KeyCode.grave: "cycle through windows", KeyCode.comma: "open app Settings",
         KeyCode.leftArrow: "jump to the start of a line, or go Back",

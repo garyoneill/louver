@@ -3,7 +3,7 @@
 // and search logic can be checked without showing anything or touching real windows.
 //
 // It never switches, quits, hides, closes or minimizes anything: every scenario ends with
-// Esc, and the only "release" happens in practice mode (which doesn't activate).
+// Esc, and the only "release" happens in a dry run (which doesn't activate).
 // Needs at least three ordinary apps running. Run with Scripts/test.sh.
 import AppKit
 import ApplicationServices
@@ -301,12 +301,9 @@ let fake = FakeWindows()
         performed = []
     }
 
-    // ---------- Release (practice mode: nothing is activated) ----------
-    let practice = NSWindow(contentRect: NSRect(x: -5000, y: -5000, width: 10, height: 10), styleMask: [.borderless], backing: .buffered, defer: false)
-    practice.orderFrontRegardless()
-    AppSwitcher.practiceMode = true
-    AppSwitcher.practiceWindow = practice
-    if practice.isVisible {
+    // ---------- Release (dry run: nothing is activated) ----------
+    AppSwitcher.dryRun = true
+    do {
         switcher.step(1); jump(1); switcher.handle(.expand)
         switcher.triggerReleased()
         check(!AppSwitcherHUD.visible && !HotkeyManager.shared.switcherActive, "releasing the trigger closes the switcher")
@@ -324,9 +321,8 @@ let fake = FakeWindows()
             check(performed.count == 1 && performed.first?.command == .closeWindow && performed.first?.pid == target && !AppSwitcherHUD.visible,
                   "W then letting go closes the window and the switcher")
         }
-    } else { print("skipped: release checks (no practice window)") }
-    AppSwitcher.practiceMode = false
-    practice.orderOut(nil)
+    }
+    AppSwitcher.dryRun = false
     check(NSWorkspace.shared.frontmostApplication?.processIdentifier == front, "the frontmost app never changed (if you switched apps yourself while this ran, run it again)")
 
 }

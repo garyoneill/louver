@@ -19,10 +19,13 @@ struct OnboardingView: View {
 
     /// Debug renders only: show the finished "Try it" step with confetti.
     var previewCelebration = false
+    /// Debug renders only: show the "Try it" step with its first key held.
+    var previewHeld = false
 
     init(permissions: PermissionsManager, conflicts: ConflictDetector? = nil, initialStep: Int = 0,
-         previewCelebration: Bool = false, onDone: @escaping () -> Void) {
+         previewCelebration: Bool = false, previewHeld: Bool = false, onDone: @escaping () -> Void) {
         self.previewCelebration = previewCelebration
+        self.previewHeld = previewHeld
         self.permissions = permissions
         self.conflicts = conflicts
         self.onDone = onDone
@@ -35,13 +38,14 @@ struct OnboardingView: View {
                 switch step {
                 case .welcome: WelcomeStep().transition(pageTransition)
                 case .permission: PermissionStep(permissions: permissions).transition(pageTransition)
-                case .tryIt: TryItStep(conflicts: conflicts, previewCelebration: previewCelebration).transition(pageTransition)
+                case .tryIt: TryItStep(conflicts: conflicts, previewCelebration: previewCelebration, previewHeld: previewHeld).transition(pageTransition)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             footer
         }
+        // Always 640 × 600. A snap moves the window to that side without resizing it.
         .frame(width: 640, height: 600)
         .onAppear {
             launchAtLogin.refresh()
@@ -52,7 +56,7 @@ struct OnboardingView: View {
             // Move on by itself the moment access is granted.
             if trusted && step == .permission {
                 // System Settings is in front at this point: come back, so the next page is seen.
-                if let window = AppSwitcher.practiceWindow, window.isVisible { NSApp.bringToFront(window) }
+                if let window = OnboardingWindowController.current, window.isVisible { NSApp.bringToFront(window) }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { go(to: .tryIt) }
             }
         }
@@ -89,54 +93,159 @@ struct OnboardingView: View {
         withAnimation(.spring(response: 0.45, dampingFraction: 0.9)) { step = newStep }
     }
 
+    /// One large button in the middle, as Apple's own welcome screens have, with Back and the
+    /// page dots in a quiet row beneath it.
     private var footer: some View {
-        HStack {
-            if step != .welcome {
-                Button("Back") { go(to: Step(rawValue: step.rawValue - 1) ?? .welcome) }
-                    .controlSize(.large)
+        VStack(spacing: 14) {
+            if step == .tryIt {
+                Toggle("Open at Login", isOn: $openAtLogin)
+                    .toggleStyle(.checkbox)
             }
-            Spacer()
-            HStack(spacing: 7) {
-                ForEach(Step.allCases, id: \.self) { s in
-                    Capsule()
-                        .fill(s == step ? Color.primary.opacity(0.85) : Color.primary.opacity(0.32))
-                        .frame(width: s == step ? 18 : 7, height: 7)
+            primaryButton
+            ZStack {
+                HStack(spacing: 7) {
+                    ForEach(Step.allCases, id: \.self) { s in
+                        Capsule()
+                            .fill(s == step ? Color.primary.opacity(0.85) : Color.primary.opacity(0.32))
+                            .frame(width: s == step ? 18 : 7, height: 7)
+                    }
+                }
+                .animation(.spring(response: 0.35, dampingFraction: 0.8), value: step)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Step \(step.rawValue + 1) of \(Step.allCases.count)")
+                HStack {
+                    Button {
+                        go(to: Step(rawValue: step.rawValue - 1) ?? .welcome)
+                    } label: {
+                        Label("Back", systemImage: "chevron.left")
+                            .labelStyle(.titleAndIcon)
+                    }
+                    .buttonStyle(.borderless)
+                    .foregroundStyle(.secondary)
+                    .opacity(step == .welcome ? 0 : 1)
+                    .disabled(step == .welcome)
+                    .accessibilityHidden(step == .welcome)
+                    Spacer()
                 }
             }
-            .animation(.spring(response: 0.35, dampingFraction: 0.8), value: step)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Step \(step.rawValue + 1) of \(Step.allCases.count)")
-            Spacer()
-            primaryButton
+            .frame(height: 22)
         }
-        .frame(height: 36)
         .padding(.horizontal, 28)
-        .padding(.bottom, 24)
-        .padding(.top, 8)
+        .padding(.bottom, 22)
+        .padding(.top, 6)
     }
 
     @ViewBuilder
     private var primaryButton: some View {
         switch step {
         case .welcome:
-            Button("Get Started") { go(to: stepAfterWelcome) }
-                .buttonStyle(.borderedProminent).controlSize(.large).keyboardShortcut(.defaultAction)
+            PrimaryTourButton("Get Started") { go(to: stepAfterWelcome) }
         case .permission:
             if permissions.isTrusted {
-                Button("Continue") { go(to: .tryIt) }
-                    .buttonStyle(.borderedProminent).controlSize(.large).keyboardShortcut(.defaultAction)
+                PrimaryTourButton("Continue") { go(to: .tryIt) }
             } else {
-                Button("Open System Settings") { permissions.openAccessibilitySettings() }
-                    .buttonStyle(.borderedProminent).controlSize(.large).keyboardShortcut(.defaultAction)
+                PrimaryTourButton("Open System Settings") { permissions.openAccessibilitySettings() }
             }
         case .tryIt:
-            HStack(spacing: 14) {
-                Toggle("Open at Login", isOn: $openAtLogin)
-                    .toggleStyle(.checkbox)
-                Button("Done") { finish(then: onDone) }
-                    .buttonStyle(.borderedProminent).controlSize(.large).keyboardShortcut(.defaultAction)
+            PrimaryTourButton("Done") { finish(then: onDone) }
+        }
+    }
+}
+
+/// The last page's badge: the snapping key lit in Louver's blue, turning into a green tick.
+private struct TourBadge: View {
+    let done: Bool
+    let symbol: String
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(done ? AnyShapeStyle(LinearGradient(colors: [Color(red: 0.36, green: 0.86, blue: 0.48), Color(red: 0.14, green: 0.66, blue: 0.32)],
+                                                          startPoint: .top, endPoint: .bottom))
+                           : AnyShapeStyle(Brand.sky))
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .strokeBorder(Color.white.opacity(0.35), lineWidth: 1))
+                .shadow(color: (done ? Color.green : Brand.skyBottom).opacity(0.45), radius: 14, y: 5)
+            if done {
+                Image(systemName: "checkmark")
+                    .font(.system(size: 30, weight: .bold))
+                    .foregroundStyle(.white)
+                    .transition(.scale.combined(with: .opacity))
+            } else {
+                // Just the key's sign: "⌥" from "Right ⌥", "⇪" from "⇪ Caps".
+                Text(symbol.split(separator: " ").first { !$0.allSatisfy(\.isLetter) }.map(String.init) ?? symbol)
+                    .font(.system(size: 34, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .transition(.opacity)
             }
         }
+        .frame(width: 72, height: 72)
+        .animation(.spring(response: 0.4, dampingFraction: 0.7), value: done)
+        .accessibilityHidden(true)
+    }
+}
+
+/// The tour's main button: large, centred and the same width on every page.
+private struct PrimaryTourButton: View {
+    let title: String
+    let action: () -> Void
+    init(_ title: String, action: @escaping () -> Void) { self.title = title; self.action = action }
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 15, weight: .semibold))
+                .frame(width: 260, height: 32)
+        }
+        .buttonStyle(.borderedProminent)
+        .controlSize(.large)
+        .keyboardShortcut(.defaultAction)
+    }
+}
+
+// MARK: - The page frame
+
+/// Every page of the tour has the same frame: a picture of one fixed height, the title on the
+/// same line, a one-line subtitle, then whatever the page adds. Nothing jumps between pages.
+private enum TourMetrics {
+    static let topInset: CGFloat = 28
+    static let heroHeight: CGFloat = 236
+}
+
+private struct TourPage<Hero: View, Content: View>: View {
+    let title: String
+    let subtitle: Text
+    let hero: Hero
+    let content: Content
+
+    init(title: String, subtitle: Text, @ViewBuilder hero: () -> Hero, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.subtitle = subtitle
+        self.hero = hero()
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            hero
+                .frame(maxWidth: .infinity)
+                .frame(height: TourMetrics.heroHeight)
+            Text(title)
+                .font(.system(size: 30, weight: .bold))
+                .lineLimit(1)
+                .padding(.top, 26)
+            subtitle
+                .font(.title3)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .padding(.top, 8)
+            content
+                .padding(.top, 22)
+            Spacer(minLength: 0)
+        }
+        .padding(.top, TourMetrics.topInset)
+        .padding(.horizontal, 40)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 }
 
@@ -144,20 +253,11 @@ struct OnboardingView: View {
 
 private struct WelcomeStep: View {
     var body: some View {
-        VStack(spacing: 0) {
-            Spacer(minLength: 0)
+        TourPage(title: "Welcome to Louver", subtitle: Text(AppInfo.tagline)) {
             SnapDemoView()
-            Text("Welcome to Louver")
-                .font(.system(size: 32, weight: .bold))
-                .padding(.top, 28)
-            Text(AppInfo.tagline)
-                .font(.title3)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.top, 8)
-            Spacer(minLength: 0)
+        } content: {
+            EmptyView()
         }
-        .padding(.horizontal, 40)
     }
 }
 
@@ -179,37 +279,54 @@ struct SnapDemoView: View {
         Move(frame: CGRect(x: 0, y: 0, width: 0.5, height: 1), action: .leftHalf, caption: "Left half"),
         Move(frame: CGRect(x: 0.5, y: 0, width: 0.5, height: 1), action: .rightHalf, caption: "Right half"),
         Move(frame: CGRect(x: 0, y: 0, width: 1, height: 1), action: .fill, caption: "Fill the screen"),
-        Move(frame: CGRect(x: 0.2, y: 0.14, width: 0.6, height: 0.72), action: .center, caption: "Center"),
+        Move(frame: CGRect(x: 0.2, y: 0.14, width: 0.6, height: 0.72), action: .center, caption: "Centre"),
     ]
 
     @State private var index = 0
+    /// The step whose key and caption are shown. Changes while they're faded out, so the old
+    /// and new labels are never on screen together.
+    @State private var labelIndex = 0
+    @State private var labelOpacity = 1.0
     @State private var pressed = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private let timer = Timer.publish(every: 1.7, on: .main, in: .common).autoconnect()
+    private let timer = Timer.publish(every: 3.2, on: .main, in: .common).autoconnect()
+
+    /// The caption's box is as wide as the longest caption, so nothing in the row shifts
+    /// sideways when the caption changes.
+    private var captionWidth: CGFloat {
+        moves.map { ($0.caption as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: NSFont.systemFontSize + 0.5, weight: .medium)]).width }
+            .max().map { ceil($0) + 4 } ?? 100
+    }
 
     var body: some View {
-        VStack(spacing: 18) {
+        VStack(spacing: 14) {
             desktop
+            // The row stays still: the trigger key never changes, and the second key and the
+            // caption cross-fade in place.
             HStack(spacing: 8) {
-                ForEach(Array(moves[index].keys.enumerated()), id: \.offset) { _, key in
-                    LargeKeyCap(key, pressed: pressed)
+                if let trigger = moves[labelIndex].keys.first {
+                    LargeKeyCap(trigger, pressed: pressed)
                 }
-                Text(moves[index].caption)
+                if let key = moves[labelIndex].keys.last {
+                    LargeKeyCap(key, pressed: pressed, labelOpacity: labelOpacity)
+                }
+                Text(moves[labelIndex].caption)
                     .font(.callout.weight(.medium))
                     .foregroundStyle(.secondary)
-                    .frame(width: 150, alignment: .leading)
-                    .padding(.leading, 6)
+                    .fixedSize()
+                    .opacity(labelOpacity)
+                    .frame(width: captionWidth, alignment: .leading)
+                .padding(.leading, 6)
             }
-            .id(index)
-            .transition(.opacity)
+            .frame(maxWidth: .infinity)
         }
         .onReceive(timer) { _ in if !reduceMotion { advance() } }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("A window snapping to the left half, the right half, filling the screen, then centering.")
+        .accessibilityLabel("A window snapping to the left half, the right half, filling the screen, then centring.")
     }
 
     private var desktop: some View {
-        let size = CGSize(width: 400, height: 250)
+        let size = CGSize(width: 320, height: 188)
         let menuBar: CGFloat = 12, inset: CGFloat = 6
         let area = CGRect(x: inset, y: menuBar + inset, width: size.width - inset * 2, height: size.height - menuBar - inset * 2)
         let f = moves[index].frame
@@ -240,13 +357,19 @@ struct SnapDemoView: View {
         .shadow(color: .black.opacity(0.25), radius: 18, y: 8)
     }
 
+    /// One calm beat: the keys take a soft tint and the old label fades out, the window glides
+    /// to its new place while the new label fades in, then the tint fades away.
     private func advance() {
-        withAnimation(.easeOut(duration: 0.08)) { pressed = true }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
-            withAnimation(.spring(response: 0.5, dampingFraction: 0.82)) {
-                index = (index + 1) % moves.count
-                pressed = false
-            }
+        let next = (index + 1) % moves.count
+        withAnimation(.easeInOut(duration: 0.45)) { pressed = true }
+        withAnimation(.easeIn(duration: 0.25)) { labelOpacity = 0 }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) {
+            labelIndex = next
+            withAnimation(.easeInOut(duration: 0.9)) { index = next }
+            withAnimation(.easeOut(duration: 0.35)) { labelOpacity = 1 }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.3) {
+            withAnimation(.easeInOut(duration: 0.6)) { pressed = false }
         }
     }
 }
@@ -289,27 +412,37 @@ private struct MiniWindow: View {
 struct LargeKeyCap: View {
     let label: String
     var pressed = false
+    var labelOpacity = 1.0
 
-    init(_ label: String, pressed: Bool = false) {
+    init(_ label: String, pressed: Bool = false, labelOpacity: Double = 1) {
         self.label = label
         self.pressed = pressed
+        self.labelOpacity = labelOpacity
     }
 
     var body: some View {
         Text(label)
+            .opacity(labelOpacity)
             .font(.system(size: 15, weight: .medium, design: .rounded))
             .padding(.horizontal, 12)
             .frame(minWidth: 38, minHeight: 34)
             .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(Color(nsColor: .controlColor))
-                    .shadow(color: .black.opacity(pressed ? 0.1 : 0.28), radius: 0, x: 0, y: pressed ? 0.5 : 2)
+                ZStack {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Color(nsColor: .controlColor))
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Color.accentColor.opacity(pressed ? 0.16 : 0))
+                }
+                .shadow(color: .black.opacity(pressed ? 0.12 : 0.2), radius: pressed ? 0.5 : 1, x: 0, y: pressed ? 0.5 : 1.5)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(pressed ? Color.accentColor : Color(nsColor: .separatorColor), lineWidth: pressed ? 1.5 : 0.5)
+                    .strokeBorder(Color.accentColor.opacity(pressed ? 0.7 : 0), lineWidth: 1)
             )
-            .offset(y: pressed ? 1.5 : 0)
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(Color(nsColor: .separatorColor).opacity(pressed ? 0 : 1), lineWidth: 0.5)
+            )
     }
 }
 
@@ -325,52 +458,32 @@ private struct PermissionStep: View {
     @State private var waitingLong = false
 
     var body: some View {
-        VStack(spacing: 0) {
-            Spacer(minLength: 0)
+        TourPage(title: permissions.isTrusted ? "You’re all set" : "Allow Louver to arrange windows",
+                 subtitle: permissions.isTrusted
+                    ? Text(Image(systemName: "checkmark.circle.fill")).foregroundColor(.green) + Text(" Access granted").foregroundColor(.green)
+                    : Text("Switch on **Louver** under \(Self.listName).")) {
             SettingsToggleMock(isOn: permissions.isTrusted)
-
-            Text(permissions.isTrusted ? "You’re all set" : "Allow Louver to arrange your windows")
-                .font(.system(size: 26, weight: .bold))
-                .padding(.top, 34)
-                .animation(.none, value: permissions.isTrusted)
-
-            Group {
-                if permissions.isTrusted {
-                    Label("Access granted", systemImage: "checkmark.circle.fill")
-                        .font(.title3.weight(.medium))
-                        .foregroundStyle(.green)
-                } else {
-                    Text("In System Settings, switch on **Louver** under \(Self.listName).")
-                        .font(.body)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .padding(.top, 10)
-            .frame(maxWidth: 540)
-
+                .scaleEffect(1.15)
+        } content: {
             if !permissions.isTrusted {
-                HStack(spacing: 8) {
-                    ProgressView().controlSize(.small)
-                    Text("Waiting for access")
-                }
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .padding(.top, 18)
-
-                Label("Louver watches for its own shortcuts. It never records or sends what you type.", systemImage: "lock.fill")
-                    .font(.footnote)
+                VStack(spacing: 14) {
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small)
+                        Text("Waiting for access")
+                    }
+                    .font(.callout)
                     .foregroundStyle(.secondary)
-                    .padding(.top, 14)
-
-                if waitingLong {
-                    staleHelp.padding(.top, 16).transition(.opacity)
+                    if waitingLong {
+                        staleHelp.transition(.opacity)
+                    } else {
+                        Label("Louver watches for its own shortcuts. It never records or sends what you type.", systemImage: "lock.fill")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
                 }
             }
-            Spacer(minLength: 0)
         }
-        .padding(.horizontal, 48)
+        .animation(.none, value: permissions.isTrusted)
         .task {
             try? await Task.sleep(nanoseconds: 12_000_000_000)
             withAnimation { waitingLong = true }
@@ -461,102 +574,81 @@ private struct TryItStep: View {
     var conflicts: ConflictDetector?
     private struct Challenge: Identifiable {
         let id: String
+        let label: String       // under its bar in the progress row
         let title: String
-        let detail: String?
+        let detail: String
         /// The shortcut shown (read from the user's actual settings).
         let shown: WindowAction
         let actions: Set<WindowAction>
     }
 
     private let challenges: [Challenge] = [
-        Challenge(id: "snap", title: "Snap this window to a side", detail: nil, shown: .leftHalf,
-                  actions: [.leftHalf, .rightHalf, .topHalf, .bottomHalf]),
-        Challenge(id: "switch", title: "Open the App Switcher", detail: "Let go to close it. You’ll stay here.",
+        Challenge(id: "snap", label: "Snap", title: "Snap this window to a side", detail: "Any arrow key picks a side.",
+                  shown: .leftHalf, actions: [.leftHalf, .rightHalf, .topHalf, .bottomHalf]),
+        Challenge(id: "switch", label: "Switch", title: "Open the App Switcher", detail: "Keep holding to look through your apps. You’ll stay here.",
                   shown: .nextApp, actions: [.nextApp, .previousApp]),
-        Challenge(id: "center", title: "Center the window", detail: nil, shown: .center, actions: [.center]),
+        Challenge(id: "center", label: "Centre", title: "Centre this window", detail: "It works on any window, whatever its size.",
+                  shown: .center, actions: [.center]),
     ]
 
     /// Watched, so the keys shown on this page follow a change made from it (Use Caps Lock).
     @ObservedObject private var settings = AppSettings.shared
     @State private var done: Set<String> = []
+    /// The task on screen.
+    @State private var current = 0
+    /// Its keys turned green: the task was just done, the next one is a moment away.
+    @State private var succeeded = false
+    /// The task's first key is being held down right now.
+    @State private var triggerHeld = false
     /// When the confetti started (nil = not celebrating).
     @State private var celebration: Date?
     /// Debug renders only: start with everything done and the confetti mid-flight.
     var previewCelebration = false
+    /// Debug renders only: show the first key held down, as it is mid-task.
+    var previewHeld = false
+    private let poll = Timer.publish(every: 1.0 / 30, on: .main, in: .common).autoconnect()
+
+    private var allDone: Bool { done.count == challenges.count }
+    private var challenge: Challenge { challenges[current] }
+    private var binding: KeyBinding? { settings.binding(for: challenge.shown) }
 
     var body: some View {
-        VStack(spacing: 0) {
-            Spacer(minLength: 0)
-            Image(systemName: done.count == challenges.count ? "checkmark.seal.fill" : "keyboard")
-                .font(.system(size: 46, weight: .regular))
-                .foregroundStyle(done.count == challenges.count ? AnyShapeStyle(Color.green) : AnyShapeStyle(Color.primary.opacity(0.8)))
-                .contentTransition(.identity)
-
-            Text(done.count == challenges.count ? "Louver is ready" : "Try it now")
-                .font(.system(size: 26, weight: .bold))
-                .padding(.top, 18)
-            Text(done.count == challenges.count
-                 ? "Click the Louver icon in the menu bar any time for more."
-                 : "Try each one. \(settings.normalShortcutSide.title) ⌘ and ⌥ keep their usual macOS shortcuts.")
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.top, 6)
-
-            VStack(spacing: 0) {
-                ForEach(challenges) { challenge in
-                    HStack(spacing: 12) {
-                        Image(systemName: done.contains(challenge.id) ? "checkmark.circle.fill" : "circle")
-                            .font(.title2)
-                            .foregroundStyle(done.contains(challenge.id) ? Color.green : Color.secondary.opacity(0.5))
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(challenge.title)
-                                .foregroundStyle(done.contains(challenge.id) ? .secondary : .primary)
-                            if let detail = challenge.detail {
-                                Text(detail).font(.caption).foregroundStyle(.secondary)
-                            }
-                        }
-                        Spacer()
-                        if let binding = AppSettings.shared.binding(for: challenge.shown) {
-                            ShortcutCaps(binding: binding)
-                        }
+        TourPage(title: allDone ? "Louver is ready" : challenge.title,
+                 subtitle: Text(allDone ? "Click the Louver icon in the menu bar any time for more." : challenge.detail)) {
+            Group {
+                if allDone {
+                    TourBadge(done: true, symbol: settings.mouseTrigger.symbol)
+                        .scaleEffect(1.4)
+                        .transition(.scale.combined(with: .opacity))
+                } else if let binding {
+                    LessonKeys(binding: binding, held: triggerHeld, succeeded: succeeded)
+                        .id(challenge.id)
+                        .transition(.asymmetric(insertion: .opacity.combined(with: .offset(x: 30)),
+                                                removal: .opacity.combined(with: .offset(x: -30))))
+                }
+            }
+        } content: {
+            VStack(spacing: 16) {
+                progress
+                Text("Hold \(settings.mouseTrigger.symbol) to see every shortcut, or drag a window to a screen edge.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                if let conflicts {
+                    ConflictNotice(conflicts: conflicts)
+                }
+                // On keyboards where ⌥ types everyday letters (€, ą, @…), say up front that
+                // Louver's key can be changed, before it gets in the way of typing.
+                if KeyboardLayout.typesLettersWithOption, settings.groupTrigger(for: .snapping) == .rightOption {
+                    HStack(spacing: 10) {
+                        Text("Your keyboard types € or @ with Right ⌥.")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                        Button("Use Caps Lock Instead") { settings.setGroupTrigger(.capsLock, for: .snapping) }
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 13)
-                    if challenge.id != challenges.last?.id { Divider().padding(.leading, 50) }
                 }
             }
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(nsColor: .controlBackgroundColor)))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color(nsColor: .separatorColor), lineWidth: 0.5))
-            .frame(maxWidth: 480)
-            .padding(.top, 26)
-
-            if let conflicts {
-                ConflictNotice(conflicts: conflicts).padding(.top, 14)
-            }
-            // The two things the list above can't teach: the keyboard picture and the mouse.
-            Text("Hold \(settings.mouseTrigger.symbol) to see its shortcuts, or drag a window to a screen edge.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 16)
-            // On keyboards where ⌥ types everyday letters (€, ą, @…), say up front that
-            // Louver's key can be changed, before it gets in the way of typing.
-            if KeyboardLayout.typesLettersWithOption, settings.groupTrigger(for: .snapping) == .rightOption {
-                // One click, here, before it has cost anyone a character: no trip to Settings.
-                HStack(spacing: 10) {
-                    Text("Your keyboard types characters such as € or @ with Right ⌥.")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Button("Use Caps Lock Instead") { settings.setGroupTrigger(.capsLock, for: .snapping) }
-                }
-                .padding(.top, 8)
-            }
-            Spacer(minLength: 0)
         }
-        .padding(.horizontal, 48)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay {
             if let celebration {
                 ConfettiView(start: celebration)
@@ -565,23 +657,85 @@ private struct TryItStep: View {
             }
         }
         .onAppear {
-            // Practise the switcher here without being taken out of the tour.
-            AppSwitcher.practiceMode = true
+            // Louver stays in front during the tour: it floats above other apps meanwhile, so
+            // it never ends up behind one and Done is always one click away.
+            OnboardingWindowController.current?.level = .floating
+            if previewHeld { triggerHeld = true }
             if previewCelebration {
                 done = Set(challenges.map(\.id))
                 // Debug renders capture ~1.5 s after appearing: show the burst at its peak.
                 celebration = Date().addingTimeInterval(0.6)
             }
         }
-        .onDisappear { AppSwitcher.practiceMode = false }
+        .onDisappear { OnboardingWindowController.current?.level = .normal }
+        .onReceive(poll) { _ in
+            // Light the first key while it's held: the keys on screen follow your hands.
+            guard !allDone, !previewHeld, let binding else { return }
+            let held = HotkeyManager.shared.isTriggerHeld(binding.trigger)
+            if held != triggerHeld { triggerHeld = held }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .louverDidPerformAction)) { note in
             guard let raw = note.object as? String, let action = WindowAction(rawValue: raw) else { return }
-            let before = done.count
-            for challenge in challenges where challenge.actions.contains(action) {
-                _ = withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) { done.insert(challenge.id) }
-            }
-            if before < challenges.count && done.count == challenges.count { celebrate() }
+            complete(with: action)
         }
+    }
+
+    /// Three bars, one per task: green once done, blue for the one on screen. Each can be
+    /// clicked to do that one next.
+    private var progress: some View {
+        HStack(spacing: 10) {
+            ForEach(Array(challenges.enumerated()), id: \.element.id) { i, c in
+                Button {
+                    guard !allDone, !succeeded else { return }
+                    withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { current = i }
+                } label: {
+                    VStack(spacing: 7) {
+                        Capsule()
+                            .fill(done.contains(c.id) ? Color.green
+                                  : (i == current && !allDone ? Color.accentColor : Color.primary.opacity(0.14)))
+                            .frame(height: 5)
+                        HStack(spacing: 4) {
+                            if done.contains(c.id) { Image(systemName: "checkmark").font(.caption.weight(.bold)) }
+                            Text(c.label)
+                        }
+                        .font(.callout.weight(i == current && !allDone ? .semibold : .regular))
+                        .foregroundStyle(done.contains(c.id) || (i == current && !allDone) ? .primary : .secondary)
+                    }
+                    .frame(width: 120)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(c.title)\(done.contains(c.id) ? ", done" : "")")
+            }
+        }
+        .animation(.spring(response: 0.4, dampingFraction: 0.85), value: done)
+        .animation(.spring(response: 0.4, dampingFraction: 0.85), value: current)
+    }
+
+    private func complete(with action: WindowAction) {
+        guard !allDone else { return }
+        let before = done
+        for c in challenges where c.actions.contains(action) { done.insert(c.id) }
+        guard done != before else { return }
+        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+        if challenge.actions.contains(action) {
+            // The task on screen: its keys turn green for a moment, then the next one slides in.
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { succeeded = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { advance() }
+        } else if allDone {
+            advance()
+        }
+    }
+
+    private func advance() {
+        withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) {
+            succeeded = false
+            triggerHeld = false
+            if let next = challenges.indices.first(where: { !done.contains(challenges[$0].id) }) {
+                current = next
+            }
+        }
+        if allDone { celebrate() }
     }
 
     /// Everything's done: confetti (unless Reduce Motion is on) and a light trackpad tap.
@@ -593,6 +747,73 @@ private struct TryItStep: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + ConfettiView.duration) {
             if celebration == start { withAnimation(.easeOut(duration: 0.3)) { celebration = nil } }
         }
+    }
+}
+
+/// The task's keys, large. The first lights up in Louver's blue while you hold it, both turn
+/// green when the task is done, and the line beneath says what to do next.
+struct LessonKeys: View {
+    let binding: KeyBinding
+    let held: Bool
+    let succeeded: Bool
+
+    var body: some View {
+        VStack(spacing: 26) {
+            HStack(spacing: 16) {
+                LessonKey(binding.trigger.symbol, state: succeeded ? .done : (held ? .held : .idle))
+                if !binding.extras.isEmpty {
+                    LessonKey(binding.extras.symbols, state: succeeded ? .done : (held ? .held : .idle))
+                }
+                LessonKey(KeyNames.name(for: binding.keyCode), state: succeeded ? .done : .idle)
+            }
+            Group {
+                if succeeded {
+                    Label("Done", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                } else if held {
+                    Text("Now press \(KeyNames.name(for: binding.keyCode))").foregroundStyle(.primary)
+                } else {
+                    Text("Hold \(binding.trigger.symbol)\(binding.extras.isEmpty ? "" : " \(binding.extras.symbols)")").foregroundStyle(.secondary)
+                }
+            }
+            .font(.title3.weight(.medium))
+            .contentTransition(.opacity)
+        }
+        .animation(.spring(response: 0.25, dampingFraction: 0.75), value: held)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Press \(binding.spokenName)")
+    }
+}
+
+struct LessonKey: View {
+    enum State { case idle, held, done }
+    let label: String
+    let state: State
+    init(_ label: String, state: State) { self.label = label; self.state = state }
+
+    var body: some View {
+        let fill: AnyShapeStyle = switch state {
+        case .idle: AnyShapeStyle(Color(nsColor: .controlColor))
+        case .held: AnyShapeStyle(Brand.sky)
+        case .done: AnyShapeStyle(LinearGradient(colors: [Color(red: 0.36, green: 0.86, blue: 0.48), Color(red: 0.14, green: 0.66, blue: 0.32)],
+                                                 startPoint: .top, endPoint: .bottom))
+        }
+        Text(label)
+            .font(.system(size: 32, weight: .medium, design: .rounded))
+            .foregroundStyle(state == .idle ? Color.primary : Color.white)
+            .padding(.horizontal, 26)
+            .frame(minWidth: 92, minHeight: 88)
+            .background(
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(fill)
+                    .shadow(color: .black.opacity(state == .idle ? 0.16 : 0.08), radius: 2, x: 0, y: state == .idle ? 2 : 1)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .strokeBorder(state == .idle ? Color(nsColor: .separatorColor) : Color.white.opacity(0.35), lineWidth: state == .idle ? 0.5 : 1)
+            )
+            .shadow(color: state == .held ? Brand.skyBottom.opacity(0.45) : (state == .done ? Color.green.opacity(0.4) : .clear), radius: 14, y: 4)
+            .offset(y: state == .idle ? 0 : 2)
+            .animation(.spring(response: 0.25, dampingFraction: 0.7), value: state)
     }
 }
 
@@ -714,6 +935,8 @@ private struct OnboardingBackground: View {
 /// state) is made every time it opens: a closed SwiftUI window keeps its old state otherwise.
 @MainActor
 final class OnboardingWindowController: NSObject, NSWindowDelegate {
+    /// The welcome window while it's open.
+    static weak var current: NSWindow?
     private var window: NSWindow?
     private let permissions: PermissionsManager
     var conflicts: ConflictDetector?
@@ -727,7 +950,7 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
         // An open window is left alone, unless the whole tour is asked for.
         if let window, window.isVisible, !fromStart {
             // Called back from wherever it was left: to the middle of the screen again.
-            if !(window.isKeyWindow && NSApp.isActive) { window.centerOnActiveScreen() }
+            window.centerOnActiveScreen()
             NSApp.bringToFront(window)
             return
         }
@@ -738,7 +961,12 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
         let step = fromStart ? OnboardingView.Step.welcome : startStep()
         let view = OnboardingView(permissions: permissions, conflicts: conflicts, initialStep: step.rawValue,
                                   onDone: { [weak self] in self?.close() })
-        let window = NSWindow(contentViewController: NSHostingController(rootView: view))
+        let hosting = NSHostingController(rootView: view)
+        // The window keeps one size. Without this, SwiftUI re-measures it the first time
+        // anything animates and grows the window by the title bar's height, so the whole
+        // page jumps down.
+        hosting.sizingOptions = []
+        let window = NSWindow(contentViewController: hosting)
         window.title = "Welcome to Louver"
         // No visible title bar: the content runs edge to edge, like Apple's welcome windows.
         window.styleMask = [.titled, .closable, .fullSizeContentView]
@@ -747,8 +975,11 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
         window.isMovableByWindowBackground = true
         window.isReleasedWhenClosed = false
         window.collectionBehavior = [.moveToActiveSpace]
+        window.setContentSize(NSSize(width: 640, height: 600))
         window.delegate = self
-        AppSwitcher.practiceWindow = window
+        Self.current = window
+        AppSwitcher.tourIsOpen = { [weak self] in self?.isOpen == true }
+        AppSwitcher.bringTourForward = { [weak self] in self?.bringForward() }
         self.window = window
         window.centerOnActiveScreen()
         NSApp.bringToFront(window)
@@ -766,8 +997,15 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
         window?.close()
     }
 
+    /// The tour is on screen. Louver keeps the front while it is (see AppSwitcher.tourIsOpen).
+    var isOpen: Bool { window?.isVisible == true }
+
+    func bringForward() {
+        guard let window, window.isVisible else { return }
+        NSApp.bringToFront(window)
+    }
+
     func windowWillClose(_ notification: Notification) {
-        AppSwitcher.practiceMode = false
         if (notification.object as? NSWindow) === window { window = nil }
     }
 }

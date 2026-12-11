@@ -124,7 +124,7 @@ final class StatusMenuController: NSObject, NSWindowDelegate {
         menu.addItem(.separator())
         _ = item("About Louver", symbol: "info.circle", action: #selector(showAbout))
         _ = item("Louver Website", symbol: "globe", action: #selector(websiteClicked))
-        _ = item("Louver on GitHub", symbol: "chevron.left.forwardslash.chevron.right", action: #selector(sourceClicked))
+        _ = item("Star Louver on GitHub", symbol: "star", action: #selector(sourceClicked))
         _ = item("Contact \(AppInfo.author) on X", symbol: "bubble.left", action: #selector(contactClicked))
         menu.addItem(.separator())
         let quit = NSMenuItem(title: "Quit Louver", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")

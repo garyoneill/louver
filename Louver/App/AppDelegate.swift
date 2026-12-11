@@ -53,6 +53,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         #if DEBUG
         if DebugSnapshots.runIfRequested(settings: settings, permissions: permissions) { return }
+        if DebugSnapshots.showDemoIfRequested(permissions: permissions) { return }
+        if ProcessInfo.processInfo.environment["LOUVER_DEMO_SETTINGS"] != nil {
+            // Debug only: Settings by itself, to check its size and position. Prints its frame.
+            settingsWindow.show()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                for w in NSApp.windows where w.isVisible { print("SETTINGS_FRAME \(w.frame) screen \(w.screen?.visibleFrame ?? .zero)") }
+                fflush(stdout)
+                NSApp.terminate(nil)
+            }
+            return
+        }
         if ProcessInfo.processInfo.environment["LOUVER_OPEN_SETTINGS"] != nil {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.settingsWindow.show() }
         }
@@ -80,7 +91,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         AppInfo.aboutHandler = { [weak self] in self?.settingsWindow.show(tab: .about) }
         AppInfo.welcomeTourHandler = { [weak self] in self?.onboarding.show(fromStart: true) }
         mainMenu.install()
-        warnIfRunningFromDownload()
+        // Opened from the disk image: move to Applications first, and reopen from there.
+        if MoveToApplications.offerIfNeeded() { return }
         restoreCapsLockOnSignals()
         UpdateChecker.shared.start()
         UpdateChecker.shared.announceIfUpdated()
@@ -159,7 +171,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hotkeys.assistKeyHandler = { [weak self] key in self?.snapAssist.handle(key) }
         snapAssist.isActive = { [weak self] in
             guard let self else { return false }
-            return self.servicesRunning && !self.settings.isPaused
+            // Not during the welcome tour: picking a window would take you out of it.
+            return self.servicesRunning && !self.settings.isPaused && !self.onboarding.isOpen
         }
         hotkeys.triggerReleasedHandler = { [weak self] _ in self?.appSwitcher.triggerReleased() }
         hotkeys.switcherKeyHandler = { [weak self] key in self?.appSwitcher.handle(key) }
@@ -224,20 +237,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         updateCapsLock()
     }
 
-    /// Opened straight from a download, macOS runs an app from a hidden, read-only copy
-    /// ("App Translocation") at a path that changes every launch. Open at Login would then point
-    /// at a path that no longer exists, and the Accessibility permission wouldn't stick. Say so
-    /// once at launch instead of failing quietly the next day.
-    private func warnIfRunningFromDownload() {
-        guard Bundle.main.bundlePath.contains("/AppTranslocation/") else { return }
-        let alert = NSAlert()
-        alert.messageText = "Move Louver to your Applications folder"
-        alert.informativeText = "Louver is running from where it was downloaded. Opening at login and keeping its permission only work once it’s in Applications.\n\nQuit, drag Louver into Applications, then open it from there."
-        alert.addButton(withTitle: "Quit Louver")
-        alert.addButton(withTitle: "Continue Anyway")
-        NSApp.activateCompat()
-        if alert.runModal() == .alertFirstButtonReturn { NSApp.terminate(nil) }
-    }
 
     /// False while another user has the screen (fast user switching).
     private var sessionActive = true
@@ -578,6 +577,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // Ignore key auto-repeat so holding the keys doesn't re-snap repeatedly
             // (except Larger/Smaller, which keep growing or shrinking while held).
             guard !isRepeat || action == .larger || action == .smaller else { return }
+            // During the welcome tour its tasks are about its own window: if another app has
+            // the focus (a click elsewhere), bring the tour back and move it.
+            if onboarding.isOpen, NSWorkspace.shared.frontmostApplication?.processIdentifier != ProcessInfo.processInfo.processIdentifier {
+                onboarding.bringForward()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+                    self?.windowManager.perform(action, isRepeat: false, assist: false)
+                }
+                return
+            }
             // A number can follow a snap faster than the window lands: it's Snap Assist's from now.
             if assist && !isRepeat { snapAssist.expectOffer(after: action) }
             windowManager.perform(action, isRepeat: isRepeat, assist: assist)

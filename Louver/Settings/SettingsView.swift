@@ -79,19 +79,9 @@ struct SettingsView: View {
 
     var body: some View {
         NavigationSplitView {
+            // One list with no gaps: six pages read as one set, as in System Settings' own groups.
             List(selection: $selection) {
-                Section {
-                    row(.general)
-                }
-                Section {
-                    row(.shortcuts)
-                    row(.snapping)
-                    row(.switcher)
-                    row(.apps)
-                }
-                Section {
-                    row(.about)
-                }
+                ForEach(SettingsTab.allCases) { row($0) }
             }
             .listStyle(.sidebar)
             // The first row's top meets the first card's top on the right.
@@ -114,6 +104,8 @@ struct SettingsView: View {
         } icon: {
             tab.icon(size: 20)
         }
+        // A little more air between rows than the list's default, as System Settings has.
+        .padding(.vertical, 3)
         .tag(tab)
     }
 

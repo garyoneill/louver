@@ -54,7 +54,7 @@ enum WindowAction: String, Codable, CaseIterable, Identifiable, Sendable {
         case .bottomLeft: return "Bottom Left Quarter"
         case .bottomRight: return "Bottom Right Quarter"
         case .leftThird: return "Left Third"
-        case .centerThird: return "Center Third"
+        case .centerThird: return "Centre Third"
         case .rightThird: return "Right Third"
         case .leftTwoThirds: return "Left Two-Thirds"
         case .rightTwoThirds: return "Right Two-Thirds"
@@ -70,7 +70,7 @@ enum WindowAction: String, Codable, CaseIterable, Identifiable, Sendable {
         case .larger: return "Larger"
         case .smaller: return "Smaller"
         case .fill: return "Fill Screen"
-        case .center: return "Center"
+        case .center: return "Centre"
         case .restore: return "Undo"
         case .nextDisplay: return "Next Display"
         case .previousDisplay: return "Previous Display"
@@ -91,7 +91,7 @@ enum WindowAction: String, Codable, CaseIterable, Identifiable, Sendable {
         case .bottomLeft: return "Bottom Left"
         case .bottomRight: return "Bottom Right"
         case .leftThird: return "Left ⅓"
-        case .centerThird: return "Center ⅓"
+        case .centerThird: return "Centre ⅓"
         case .rightThird: return "Right ⅓"
         case .leftTwoThirds: return "Left ⅔"
         case .rightTwoThirds: return "Right ⅔"
@@ -107,7 +107,7 @@ enum WindowAction: String, Codable, CaseIterable, Identifiable, Sendable {
         case .larger: return "Larger"
         case .smaller: return "Smaller"
         case .fill: return "Fill"
-        case .center: return "Center"
+        case .center: return "Centre"
         case .restore: return "Undo"
         case .nextDisplay: return "Next Display"
         case .previousDisplay: return "Prev Display"
@@ -236,7 +236,8 @@ enum WindowAction: String, Codable, CaseIterable, Identifiable, Sendable {
     init?(urlName: String) {
         let name = urlName.lowercased()
         // The names the app itself shows for these two also work in links.
-        let aliases: [String: WindowAction] = ["full-height": .maximizeHeight, "full-width": .maximizeWidth, "undo": .restore]
+        let aliases: [String: WindowAction] = ["full-height": .maximizeHeight, "full-width": .maximizeWidth, "undo": .restore,
+                                               "centre": .center, "centre-third": .centerThird]
         guard let match = aliases[name] ?? WindowAction.allCases.first(where: { $0.urlName == name }) else { return nil }
         self = match
     }

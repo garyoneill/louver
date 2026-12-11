@@ -82,7 +82,7 @@ struct GeneralPane: View {
             }
 
             PaneFooterButton(label: "Default Settings",
-                             detail: "Restores settings and shortcuts. Open at Login and ignored apps stay.",
+                             detail: "Restores settings and shortcuts.",
                              title: "Restore") { confirmReset = true }
         }
         .formStyle(.grouped)
@@ -90,7 +90,7 @@ struct GeneralPane: View {
         .confirmationDialog("Restore all settings to their defaults?", isPresented: $confirmReset) {
             Button("Restore Defaults", role: .destructive) { settings.resetAll() }
         } message: {
-            Text("Every setting and shortcut is restored. Open at Login and your ignored apps stay.")
+            Text("Every setting and shortcut is restored.")
         }
     }
 }

@@ -1,0 +1,50 @@
+name: Something isn't working
+description: A shortcut, a snap, the App Switcher or anything else that doesn't do what it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. The details below make it much quicker to find.
+        Two quick checks first: is Louver switched on in System Settings › Privacy & Security › Accessibility, and does the menu bar panel say it's on (not paused)?
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what happened instead.
+      placeholder: "I pressed Right ⌥ ← in Safari and the window didn't move."
+    validations:
+      required: true
+  - type: input
+    id: louver
+    attributes:
+      label: Louver version
+      description: Settings › About › Version.
+      placeholder: "1.0"
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+      description: Apple menu › About This Mac.
+      placeholder: "macOS 26.1"
+    validations:
+      required: true
+  - type: input
+    id: keyboard
+    attributes:
+      label: Keyboard and input source
+      description: For example "MacBook built-in, British" or "external US keyboard, German input". Shortcut problems often depend on this.
+  - type: input
+    id: app
+    attributes:
+      label: Which app's window
+      description: If it only happens with one app, which one.
+  - type: textarea
+    id: log
+    attributes:
+      label: Log (optional)
+      description: |
+        In Terminal, run `/usr/bin/log stream --predicate 'subsystem == "app.louver.Louver"' --level info`, repeat the problem, and paste what appears. Louver never logs what you type.
+      render: text

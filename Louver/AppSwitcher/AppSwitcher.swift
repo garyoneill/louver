@@ -115,6 +115,7 @@ final class AppSwitcher {
             let counts = Self.openWindowCounts()
             let apps = orderedApps(windowCounts: counts)
             guard !apps.isEmpty else {
+                Log.keys.info("Switcher: no other app has a window open")
                 NSSound.beep()
                 HotkeyManager.shared.setSwitcherActive(false)   // nothing opened: release held-back keys
                 return
@@ -541,12 +542,13 @@ final class AppSwitcher {
 
     // MARK: Activation
 
-    /// While the welcome tour's "Try it" page is open, the switcher works normally but
-    /// letting go doesn't leave the tour — so you can practise without losing your place.
-    static var practiceMode = false
-    /// The welcome window; practice only applies while it's on screen.
-    static weak var practiceWindow: NSWindow?
-    private static var isPracticing: Bool { practiceMode && practiceWindow?.isVisible == true }
+    /// For the automated tests only: letting go logs the app it would switch to instead of
+    /// switching, so a test run never changes what's in front.
+    static var dryRun = false
+    /// While the welcome tour is open, Louver stays in front: the switcher opens and you can
+    /// pick an app, but letting go keeps you in the tour (its task says so). Set by the tour.
+    static var tourIsOpen: () -> Bool = { false }
+    static var bringTourForward: () -> Void = {}
 
     private func commit() {
         if commitPending, matches.indices.contains(index) {
@@ -554,8 +556,11 @@ final class AppSwitcher {
             let app = matches[index].item.app
             let row = isRowShown ? rowWindows : []
             let window = row.indices.contains(windowIndex) ? row[windowIndex] : nil
-            if Self.isPracticing {
-                Log.keys.info("Switcher (practice): would switch to \(app.bundleIdentifier ?? "?", privacy: .public)")
+            if Self.dryRun {
+                Log.keys.info("Switcher (dry run): would switch to \(app.bundleIdentifier ?? "?", privacy: .public)")
+            } else if Self.tourIsOpen() {
+                Log.keys.info("Switcher (welcome tour): stays in Louver rather than switching to \(app.bundleIdentifier ?? "?", privacy: .public)")
+                Self.bringTourForward()
             } else {
                 Log.keys.info("Switcher: switching to \(window == nil ? "" : "a window of ", privacy: .public)\(app.bundleIdentifier ?? "?", privacy: .public)")
                 // Update the recent order now: a quick second tap must go back to the app you
@@ -583,12 +588,7 @@ final class AppSwitcher {
         AXUIElementPerformAction(element, kAXRaiseAction as CFString)
         AXUIElementSetAttributeValue(element, kAXMainAttribute as CFString, kCFBooleanTrue)
         let axApp = AXUIElementCreateApplication(app.processIdentifier)
-        AXUIElementSetAttributeValue(axApp, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
-        if #available(macOS 14.0, *) {
-            app.activate(options: [])
-        } else {
-            app.activate(options: [.activateIgnoringOtherApps])
-        }
+        bringForward(app, axApp: axApp, options: [])
         // Some apps put the window they last used back on top as they activate.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
             AXUIElementPerformAction(element, kAXRaiseAction as CFString)
@@ -599,28 +599,74 @@ final class AppSwitcher {
         guard !app.isTerminated else { return }
         lastActivated = (app.processIdentifier, Date())
         // A hidden app has nothing on screen until its unhide lands, which is a moment from
-        // now: that mustn't be mistaken for "every window is minimized" below.
+        // now: that mustn't be mistaken for "every window is minimised" below.
         let wasHidden = app.isHidden
         if wasHidden { app.unhide() }
-
-        // Setting AXFrontmost through Accessibility is the most reliable way for a background
-        // agent to bring another app forward (macOS 14+ may ignore activate() requests
-        // from apps that aren't active themselves).
         let axApp = AXUIElementCreateApplication(app.processIdentifier)
-        AXUIElementSetAttributeValue(axApp, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
-        if #available(macOS 14.0, *) {
-            app.activate(options: [.activateAllWindows])
-        } else {
-            app.activate(options: [.activateAllWindows, .activateIgnoringOtherApps])
+
+        // Nothing of it on this desktop (every window minimised, or on another desktop): open
+        // it the way a click on its Dock icon does. macOS always lets that come forward, brings
+        // a minimised window back, and moves to the desktop the app is on. Asking an app with
+        // nothing on screen to come forward through Accessibility is often refused.
+        if !wasHidden, !Self.pidsWithOnScreenWindows().contains(app.processIdentifier), let url = app.bundleURL {
+            reopen(app, at: url)
+            return
         }
 
-        // If every window is minimized, bring the first one back so the switch is visible.
-        if !wasHidden, !Self.pidsWithOnScreenWindows().contains(app.processIdentifier),
-           let windows: [AXUIElement] = axApp.value(kAXWindowsAttribute), !windows.isEmpty,
-           windows.allSatisfy({ ($0.value(kAXMinimizedAttribute) as Bool?) == true }),
-           let window = windows.first {
-            AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
-            AXUIElementPerformAction(window, kAXRaiseAction as CFString)
+        bringForward(app, axApp: axApp, options: [.activateAllWindows])
+    }
+
+    /// Opens a running app as a click on its Dock icon would.
+    private func reopen(_ app: NSRunningApplication, at url: URL) {
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = true
+        configuration.addsToRecentItems = false
+        let pid = app.processIdentifier
+        NSWorkspace.shared.openApplication(at: url, configuration: configuration) { _, error in
+            if let error {
+                Log.keys.error("Switcher: couldn't open \(app.bundleIdentifier ?? "?", privacy: .public): \(error.localizedDescription, privacy: .public)")
+            }
+            // Most apps bring a minimised window back when opened like this. For one that
+            // doesn't, bring its first window back from the Dock here.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                guard !app.isTerminated, !Self.pidsWithOnScreenWindows().contains(pid) else { return }
+                let axApp = AXUIElementCreateApplication(pid)
+                AXUIElementSetMessagingTimeout(axApp, 0.25)
+                guard let windows: [AXUIElement] = axApp.value(kAXWindowsAttribute), !windows.isEmpty,
+                      windows.allSatisfy({ ($0.value(kAXMinimizedAttribute) as Bool?) == true }),
+                      let window = windows.first else { return }
+                Log.keys.info("Switcher: bringing a window of \(app.bundleIdentifier ?? "?", privacy: .public) back from the Dock")
+                AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
+                AXUIElementPerformAction(window, kAXRaiseAction as CFString)
+            }
+        }
+    }
+
+    /// Setting AXFrontmost through Accessibility is the most reliable way for a background
+    /// agent to bring another app forward (macOS 14+ may ignore activate() requests from apps
+    /// that aren't active themselves). It's checked again a moment later: an app whose window
+    /// is still on its way back from the Dock can lose the focus to the app you left.
+    private func bringForward(_ app: NSRunningApplication, axApp: AXUIElement, options: NSApplication.ActivationOptions) {
+        func request() {
+            AXUIElementSetAttributeValue(axApp, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
+            if #available(macOS 14.0, *) {
+                app.activate(options: options)
+            } else {
+                app.activate(options: options.union(.activateIgnoringOtherApps))
+            }
+        }
+        let pid = app.processIdentifier
+        let left = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        request()
+        for delay in [0.3, 0.7] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                // Only while the app you left is still the one in front: a click somewhere else
+                // or another switch in the meantime wins.
+                guard let self, self.lastActivated?.pid == pid, self.session == nil, !app.isTerminated,
+                      let left, left != pid, NSWorkspace.shared.frontmostApplication?.processIdentifier == left else { return }
+                Log.keys.info("Switcher: \(app.bundleIdentifier ?? "?", privacy: .public) didn't come forward; opening it")
+                if let url = app.bundleURL { self.reopen(app, at: url) } else { request() }
+            }
         }
     }
 
@@ -692,25 +738,71 @@ final class AppSwitcher {
         return counts
     }
 
-    /// Windows per app for the switcher: everything on screen, plus apps whose windows are
-    /// only on other desktops or in full screen. The window list also keeps closed-but-cached
-    /// windows, so those apps are confirmed over Accessibility (with a short timeout).
+    /// Windows per app for the switcher: everything on screen, plus minimised windows and
+    /// windows on other desktops or in full screen. Plenty of people keep every window but one
+    /// minimised, and the switcher is how they get back to them. The window list also keeps
+    /// windows an app has closed but not yet let go of; those belong to no desktop at all,
+    /// which is how they're told apart.
     static func openWindowCounts() -> [pid_t: Int] {
         var counts = onScreenWindowCounts()
-        // Dock-visible apps only: background agents own off-screen windows too, and asking
-        // each of them (a hung one costs the full timeout) would slow every opening.
+        // Dock-visible apps only: background agents own off-screen windows too.
         let own = ProcessInfo.processInfo.processIdentifier
         let regular = Set(NSWorkspace.shared.runningApplications
             .filter { $0.activationPolicy == .regular && $0.processIdentifier != own }.map(\.processIdentifier))
-        for (pid, n) in windowCounts() where counts[pid] == nil && regular.contains(pid) && !AXWindow.isUnresponsive(pid) {
-            let app = AXUIElementCreateApplication(pid)
-            AXUIElementSetMessagingTimeout(app, 0.25)
-            guard let windows: [AXUIElement] = app.value(kAXWindowsAttribute) else { continue }
-            let open = windows.filter { ($0.value(kAXMinimizedAttribute) as Bool?) != true }
-            if !open.isEmpty { counts[pid] = min(n, open.count) }
+        guard let list = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID)
+                as? [[String: Any]] else { return counts }
+        var offScreen: [pid_t: [CGWindowID]] = [:]
+        for info in list {
+            guard (info[kCGWindowLayer as String] as? Int) == 0,
+                  let pid = info[kCGWindowOwnerPID as String] as? pid_t,
+                  counts[pid] == nil, regular.contains(pid),
+                  (info[kCGWindowIsOnscreen as String] as? Bool) != true,
+                  (info[kCGWindowAlpha as String] as? Double ?? 1) > 0,
+                  let bounds = info[kCGWindowBounds as String] as? [String: CGFloat],
+                  (bounds["Width"] ?? 0) > 100, (bounds["Height"] ?? 0) > 100,
+                  let number = info[kCGWindowNumber as String] as? Int else { continue }
+            offScreen[pid, default: []].append(CGWindowID(number))
+        }
+        for (pid, ids) in offScreen where !AXWindow.isUnresponsive(pid) {
+            if let onADesktop = Desktops.windowsOnADesktop(ids) {
+                if onADesktop > 0 { counts[pid] = onADesktop }
+            } else {
+                // Without the desktop lookup, ask the app itself. Accessibility lists its
+                // windows on this desktop, minimised ones included.
+                let app = AXUIElementCreateApplication(pid)
+                AXUIElementSetMessagingTimeout(app, 0.25)
+                if let windows: [AXUIElement] = app.value(kAXWindowsAttribute), !windows.isEmpty {
+                    counts[pid] = min(ids.count, windows.count)
+                }
+            }
         }
         return counts
     }
 
     private static func wrap(_ i: Int, _ n: Int) -> Int { ((i % n) + n) % n }
+}
+
+/// Which desktop (Space) a window is on, from the window server. There's no public call for
+/// this; the one used here has been stable for many macOS versions and is looked up at run
+/// time, so if a future macOS drops it the switcher simply falls back to Accessibility.
+enum Desktops {
+    private typealias MainConnection = @convention(c) () -> Int32
+    private typealias SpacesForWindows = @convention(c) (Int32, Int32, CFArray) -> Unmanaged<CFArray>?
+    private static let functions: (MainConnection, SpacesForWindows)? = {
+        guard let handle = dlopen(nil, RTLD_NOW),
+              let connection = dlsym(handle, "CGSMainConnectionID"),
+              let spaces = dlsym(handle, "CGSCopySpacesForWindows") else { return nil }
+        return (unsafeBitCast(connection, to: MainConnection.self), unsafeBitCast(spaces, to: SpacesForWindows.self))
+    }()
+
+    /// How many of these windows sit on a desktop (any desktop, full screen included,
+    /// minimised windows too), or nil if the window server can't be asked.
+    static func windowsOnADesktop(_ windows: [CGWindowID]) -> Int? {
+        guard let (connection, spaces) = functions else { return nil }
+        let cid = connection()
+        return windows.filter { window in
+            let found = spaces(cid, 7, [window] as CFArray)?.takeRetainedValue() as? [Any] ?? []
+            return !found.isEmpty
+        }.count
+    }
 }

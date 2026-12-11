@@ -472,7 +472,6 @@ do {
     engine.onTriggerHold = nil
 }
 
-// ---------- License links ----------
 
 // MARK: Split and Tile
 do {

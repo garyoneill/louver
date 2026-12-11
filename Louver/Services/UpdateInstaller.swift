@@ -6,8 +6,8 @@ import Security
 ///
 /// Every step that could go wrong stops before anything is changed on disk, and says why. The
 /// new copy is only used if it is signed by the same certificate as the Louver that is
-/// running (so macOS keeps its Accessibility permission, and nobody else's build can slip in)
-/// and is a newer version. The swap itself is one call that macOS performs as a unit, so a
+/// running, or with this project's Developer ID team (so macOS keeps its Accessibility
+/// permission, and nobody else's build can slip in), and is a newer version. The swap itself is one call that macOS performs as a unit, so a
 /// failure leaves the old Louver where it was.
 @MainActor
 enum UpdateInstaller {
@@ -26,6 +26,10 @@ enum UpdateInstaller {
     static var canInstallInPlace: Bool { whyNotInstallable == nil }
 
     static var whyNotInstallable: String? {
+        #if DEBUG
+        // A development copy never replaces itself with a release, unless an install is being tried.
+        if ProcessInfo.processInfo.environment["LOUVER_UPDATE_FEED"] == nil { return "Development copies don’t install updates." }
+        #endif
         let bundle = Bundle.main.bundleURL
         if bundle.path.contains("/AppTranslocation/") { return "Move Louver to Applications first." }
         guard FileManager.default.isWritableFile(atPath: bundle.deletingLastPathComponent().path) else {
@@ -68,12 +72,18 @@ enum UpdateInstaller {
         }
         try checkSignature(of: found)
 
-        // 4. Copy it next to this one (same disk, so the swap is a rename), then swap.
+        // 4. Copy it next to this one (same disk, so the swap is a rename), check the copy, then swap.
         let target = Bundle.main.bundleURL
-        let staged = target.deletingLastPathComponent().appendingPathComponent(".Louver-\(version)-update.app")
-        try? FileManager.default.removeItem(at: staged)
+        let staged = target.deletingLastPathComponent().appendingPathComponent(".Louver-update-\(UUID().uuidString).app")
         guard run("/usr/bin/ditto", [found.path, staged.path]) == 0 else {
+            try? FileManager.default.removeItem(at: staged)
             throw Failure.replace("Louver couldn’t copy the update into place.")
+        }
+        do {
+            try checkSignature(of: staged)
+        } catch {
+            try? FileManager.default.removeItem(at: staged)
+            throw error
         }
         do {
             _ = try FileManager.default.replaceItemAt(target, withItemAt: staged, backupItemName: nil, options: [])
@@ -92,10 +102,21 @@ enum UpdateInstaller {
         // A small shell outlives Louver: it waits for this process to end, then opens the new one.
         let waiter = Process()
         waiter.executableURL = URL(fileURLWithPath: "/bin/sh")
-        waiter.arguments = ["-c", "while /bin/kill -0 \(pid) 2>/dev/null; do /bin/sleep 0.2; done; /usr/bin/open \"$1\"", "sh", path]
-        try? waiter.run()
+        waiter.arguments = ["-c", "while /bin/kill -0 \(pid) 2>/dev/null; do /bin/sleep 0.2; done; /usr/bin/open \"$1\" || /usr/bin/open -b app.louver.Louver",
+                            "sh", path]
+        do {
+            try waiter.run()
+        } catch {
+            // Without the waiter nobody would reopen Louver: stay, and say so.
+            Log.app.error("Couldn’t start the relaunch helper: \(error.localizedDescription, privacy: .public)")
+            Toast.show("The update is installed. Quit and reopen Louver to use it.", symbol: "arrow.clockwise")
+            return
+        }
         NSApp.terminate(nil)
     }
+
+    /// The Apple team that signs Louver's releases.
+    static let developerTeam = "N9BFHA8Z2P"
 
     /// Set to the old version just before relaunching, so the new copy can say it was updated.
     static let updatedFromKey = "updatedFromVersion"
@@ -139,10 +160,10 @@ enum UpdateInstaller {
         let flags = SecCSFlags(rawValue: kSecCSCheckAllArchitectures | kSecCSStrictValidate | kSecCSCheckNestedCode)
         var status = SecStaticCodeCheckValidity(theirs, flags, requirement)
         if status != errSecSuccess {
-            // Also accepted: Louver signed with an Apple Developer ID, for when releases move to
-            // one. The download only ever comes from this project's own releases on GitHub.
+            // Also accepted: Louver signed with this project's own Developer ID team (a copy built
+            // and signed locally can still take a release).
             var developerID: SecRequirement?
-            let text = "identifier \"app.louver.Louver\" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists"
+            let text = "identifier \"app.louver.Louver\" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = \"\(developerTeam)\""
             if SecRequirementCreateWithString(text as CFString, [], &developerID) == errSecSuccess, let developerID {
                 status = SecStaticCodeCheckValidity(theirs, flags, developerID)
             }
@@ -158,6 +179,7 @@ enum UpdateInstaller {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: tool)
         process.arguments = arguments
+        process.standardInput = FileHandle.nullDevice
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
         do { try process.run() } catch { return -1 }

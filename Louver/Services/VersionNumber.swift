@@ -6,7 +6,7 @@ enum VersionNumber {
     /// (a "v" in front, a "-beta" suffix) is ignored.
     static func parts(_ version: String) -> [Int] {
         version.split(separator: ".").map { part in
-            Int(part.filter(\.isNumber)) ?? 0
+            Int(part.drop { !$0.isNumber }.prefix { $0.isNumber }) ?? 0
         }
     }
 

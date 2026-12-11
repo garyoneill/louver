@@ -76,7 +76,7 @@ final class MainMenu: NSObject, NSMenuItemValidation {
     private func windowMenu() -> NSMenu {
         let menu = NSMenu(title: "Window")
         menu.addItem(item("Close", #selector(NSWindow.performClose(_:)), "w"))
-        menu.addItem(item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"))
+        menu.addItem(item("Minimise", #selector(NSWindow.performMiniaturize(_:)), "m"))
         menu.addItem(item("Zoom", #selector(NSWindow.performZoom(_:))))
         menu.addItem(.separator())
         menu.addItem(item("Bring All to Front", #selector(NSApplication.arrangeInFront(_:))))
@@ -87,7 +87,7 @@ final class MainMenu: NSObject, NSMenuItemValidation {
         let menu = NSMenu(title: "Help")
         menu.addItem(item("Welcome Tour…", #selector(welcomeClicked), target: self))
         menu.addItem(item("Louver Website", #selector(websiteClicked), target: self))
-        menu.addItem(item("Louver on GitHub", #selector(sourceClicked), target: self))
+        menu.addItem(item("Star Louver on GitHub", #selector(sourceClicked), target: self))
         menu.addItem(item("Contact \(AppInfo.author) on X", #selector(contactClicked), target: self))
         return menu
     }

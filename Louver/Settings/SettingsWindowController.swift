@@ -48,13 +48,10 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         }
         guard let window else { return }
         if window.isMiniaturized { window.deminiaturize(nil) }
-        // Open in the centre of the screen you're using, every time it's opened: also when
-        // it was left open somewhere else and is being called back. (Left where it is only
-        // if it's already the window you're in, so changing page doesn't make it jump.)
-        if !(window.isVisible && window.isKeyWindow && NSApp.isActive) {
-            window.layoutIfNeeded()
-            window.centerOnActiveScreen()
-        }
+        // Open in the centre of the screen you're using, every time it's opened, also when it
+        // was left open somewhere else and is being called back.
+        window.layoutIfNeeded()
+        window.centerOnActiveScreen()
         NSApp.bringToFront(window)
     }
 

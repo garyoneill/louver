@@ -1,4 +1,5 @@
 import AppKit
+import IOKit.pwr_mgt
 import Combine
 
 /// Tells you when a newer Louver is out. Once a day it asks GitHub for the newest release of
@@ -64,7 +65,8 @@ final class UpdateChecker: ObservableObject {
         if feedURL.isFileURL, let url, url.isFileURL { return url }
         #endif
         guard let url, url.scheme == "https", url.host?.lowercased() == "github.com",
-              url.path.lowercased().hasPrefix("/garyoneill/louver/releases/download/") else { return nil }
+              url.standardized.pathComponents.map({ $0.lowercased() }).starts(with: ["/", "garyoneill", "louver", "releases", "download"])
+        else { return nil }
         return url
     }
 
@@ -141,6 +143,7 @@ final class UpdateChecker: ObservableObject {
                   let found = try? JSONDecoder().decode(GitHubRelease.self, from: data),
                   found.draft != true, found.prerelease != true else {
                 if manual { message = "Couldn’t read the latest release on GitHub. Try again later." }
+                retrySoon()
                 return
             }
             let release = Release(version: found.tag_name, url: found.html_url, notes: Self.firstLine(of: found.body),
@@ -149,7 +152,7 @@ final class UpdateChecker: ObservableObject {
                 available = release
                 message = nil
                 if !manual, AppSettings.shared.installsUpdatesAutomatically, phase == .idle, release.image != nil,
-                   UpdateInstaller.canInstallInPlace {
+                   UpdateInstaller.canInstallInPlace, defaults.string(forKey: Self.failedVersionKey) != release.version {
                     await install(automatically: true)
                 }
             } else {
@@ -158,7 +161,14 @@ final class UpdateChecker: ObservableObject {
             }
         } catch {
             if manual { message = "Couldn’t reach GitHub. Check your connection and try again." }
+            retrySoon()
         }
+    }
+
+    /// A check that didn't get an answer (offline, GitHub busy) is tried again within the hour,
+    /// not a day later.
+    private func retrySoon() {
+        defaults.set(Date().addingTimeInterval(-Self.interval + 60 * 60), forKey: Self.lastCheckKey)
     }
 
     /// Whether the update on offer can be installed from inside Louver (otherwise Download
@@ -169,7 +179,13 @@ final class UpdateChecker: ObservableObject {
     /// reopens straight away; done automatically, it waits until the Mac has been left alone
     /// for a minute, so it never disappears from under someone mid-task.
     func install(automatically: Bool = false) async {
-        guard let release = available, let image = release.image, phase == .idle || phase == .downloading(0) else {
+        if case .ready = phase {
+            // Already installed and waiting for a quiet moment: asked for, reopen now.
+            if !automatically { UpdateInstaller.relaunch() }
+            return
+        }
+        guard phase == .idle else { return }   // one install at a time
+        guard let release = available, let image = release.image else {
             if !automatically { openDownload() }
             return
         }
@@ -177,28 +193,42 @@ final class UpdateChecker: ObservableObject {
         phase = .downloading(0)
         do {
             try await UpdateInstaller.install(from: image, expectedVersion: release.version) { [weak self] fraction in
-                if case .downloading = self?.phase { self?.phase = .downloading(fraction) }
-                if fraction >= 1 { self?.phase = .installing }
+                if case .downloading = self?.phase { self?.phase = fraction >= 1 ? .installing : .downloading(fraction) }
             }
             phase = .ready(release.version)
+            defaults.removeObject(forKey: Self.failedVersionKey)
             if automatically { relaunchWhenIdle() } else { UpdateInstaller.relaunch() }
         } catch {
             phase = .idle
             message = error.localizedDescription
+            // Not tried again by itself: a release that can't be installed shouldn't fail every day.
+            // A click on Install still tries.
+            defaults.set(release.version, forKey: Self.failedVersionKey)
             Log.app.error("Update failed: \(error.localizedDescription, privacy: .public)")
             if automatically { Toast.show("Louver couldn’t update itself. See Settings › About.", symbol: "exclamationmark.triangle") }
         }
     }
 
     /// Reopens Louver as the new version once nobody has touched the keyboard or mouse for a
-    /// minute.
+    /// minute, and nothing is keeping the screen awake (a video, a presentation, a call).
     private func relaunchWhenIdle() {
         Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { timer in
             let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
-            guard idle >= 60 else { return }
+            guard idle >= 60, !Self.somethingKeepsScreenAwake() else { return }
             timer.invalidate()
             MainActor.assumeIsolated { UpdateInstaller.relaunch() }
         }
+    }
+
+    /// A version whose automatic install failed: left for a click on Install.
+    private static let failedVersionKey = "failedUpdateVersion"
+
+    /// Whether an app is holding the display awake (video playback, a presentation, a call).
+    nonisolated static func somethingKeepsScreenAwake() -> Bool {
+        var status: Unmanaged<CFDictionary>?
+        guard IOPMCopyAssertionsStatus(&status) == kIOReturnSuccess,
+              let dictionary = status?.takeRetainedValue() as? [String: Any] else { return false }
+        return (dictionary["PreventUserIdleDisplaySleep"] as? Int ?? 0) > 0
     }
 
     /// After an update, the first launch of the new version says so once.

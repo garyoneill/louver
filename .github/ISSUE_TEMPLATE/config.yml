@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: User guide
+    url: https://github.com/garyoneill/louver/blob/main/docs/GUIDE.md
+    about: Every shortcut and setting, and what to do when a shortcut doesn't work.

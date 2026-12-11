@@ -424,7 +424,7 @@ struct SnapAssistView: View {
     private var hint: some View {
         HStack(spacing: 6) {
             if model.showsKeys {
-                KeyCap(model.cards.count > 1 ? "1 – \(model.cards.count)" : "1")
+                KeyCap(model.cards.count > 1 ? "1 to \(model.cards.count)" : "1")
                 if model.cards.count > 1 { KeyCap("← →") }
                 KeyCap("↩")
                 Text("or click").padding(.trailing, 8)
