@@ -26,9 +26,8 @@
 <p align="center">
   <a href="#one-key-for-each-layout">Features</a> ·
   <a href="#install">Install</a> ·
-  <a href="docs/GUIDE.md">User guide</a> ·
+  <a href="docs/GUIDE.md">User Guide</a> ·
   <a href="#questions">Questions</a> ·
-  <a href="#support-louver">Support</a> ·
   <a href="https://louver.app">louver.app</a>
 </p>
 
