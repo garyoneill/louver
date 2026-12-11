@@ -10,17 +10,25 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/garyoneill/louver/releases/latest"><img src="https://img.shields.io/github/v/release/garyoneill/louver?label=download&color=2f6df6" alt="Latest release"></a>
-  <img src="https://img.shields.io/badge/macOS-13%2B-1e3a8a" alt="macOS 13 or later">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-3b82f6" alt="MIT Licence"></a>
-  <a href="https://github.com/garyoneill/louver"><img src="https://img.shields.io/github/stars/garyoneill/louver?style=flat&color=f5b301&label=%E2%98%85%20star" alt="Star Louver on GitHub"></a>
+  <a href="https://github.com/garyoneill/louver/releases/latest/download/Louver-1.0.dmg"><img src="https://img.shields.io/badge/Download_for_macOS-2f6df6?style=for-the-badge&logo=apple&logoColor=white" alt="Download for macOS"></a>
+  <a href="https://github.com/garyoneill/louver"><img src="https://img.shields.io/badge/Star_on_GitHub-24292f?style=for-the-badge&logo=github&logoColor=white" alt="Star on GitHub"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/garyoneill/louver/releases/latest"><b>Download Louver</b></a> ·
-  <a href="https://louver.app">louver.app</a> ·
-  <a href="docs/GUIDE.md">User guide</a>
+  <a href="https://github.com/garyoneill/louver/releases/latest"><img src="https://img.shields.io/github/v/release/garyoneill/louver?style=for-the-badge&label=version&color=2f6df6&labelColor=24292f" alt="Version"></a>
+  <a href="#install"><img src="https://img.shields.io/badge/macOS-13%2B-2f6df6?style=for-the-badge&labelColor=24292f" alt="macOS 13 or later"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-2f6df6?style=for-the-badge&labelColor=24292f" alt="MIT Licence"></a>
 </p>
+
+<p align="center">
+  <a href="#one-key-for-each-layout">Features</a> ·
+  <a href="#install">Install</a> ·
+  <a href="docs/GUIDE.md">User guide</a> ·
+  <a href="#questions">Questions</a> ·
+  <a href="https://louver.app">louver.app</a>
+</p>
+
+<br>
 
 <p align="center">
   <img src="docs/images/keyboard.png" alt="Hold Right Option by itself and every shortcut appears on a picture of your keyboard, each key showing where it puts the window.">
@@ -32,9 +40,6 @@ keyboard, so the ones on the left keep doing what macOS already does. Left ⌘C 
 
 There's nothing to memorise. Hold Right ⌥ on its own and the picture above appears, with every
 shortcut on its key.
-
-> ⭐ If Louver saves you a few clicks a day, please star it with the button at the top right of
-> this page. It's how other Mac users find it.
 
 ## One key for each layout
 
@@ -118,7 +123,8 @@ by themselves. The keyboard picture comes in a UK or US layout, in light or dark
 
 ## Install
 
-1. Download the `.dmg` from the [latest release](https://github.com/garyoneill/louver/releases/latest).
+1. [Download Louver-1.0.dmg](https://github.com/garyoneill/louver/releases/latest/download/Louver-1.0.dmg)
+   from the latest release.
 2. Open it and drag Louver onto Applications. If you open Louver straight from the disk image
    instead, it offers to move itself there.
 3. Open Louver from Applications. It's signed and notarised by Apple, so it opens like any
@@ -144,21 +150,47 @@ Once a day it asks GitHub whether there's a newer release, with no identifier an
 and it downloads updates from GitHub. You can turn the check off in Settings › About. Nothing
 else leaves your Mac. There are no analytics and no account.
 
-## More
+## Questions
 
-The [user guide](docs/GUIDE.md) covers every shortcut, the App Switcher's keys, Snap Assist,
-settings, `louver://` links and what to do if a shortcut doesn't work.
-[Developing Louver](docs/DEVELOPMENT.md) explains how to build it, how it works and how releases
-are made, and the [roadmap](ROADMAP.md) lists what might come next.
+<details>
+<summary><b>A shortcut does nothing. What should I check?</b></summary>
+<br>
+
+Make sure Louver is switched on in System Settings › Privacy & Security › Accessibility, and
+that the app in front isn't in Settings › Ignored Apps. If a password field has the focus,
+macOS keeps every key to itself until you leave it. The
+[user guide](docs/GUIDE.md) has a longer list.
+</details>
+
+<details>
+<summary><b>My keyboard types characters with Right ⌥. Can I use another key?</b></summary>
+<br>
+
+Yes. Settings › Shortcuts lets you change every shortcut and use Caps Lock as the trigger key
+instead. On keyboards where ⌥ types letters, the welcome tour offers this in one click.
+</details>
+
+<details>
+<summary><b>How do I remove Louver?</b></summary>
+<br>
+
+Click the menu bar icon and choose Quit Louver, then drag Louver from Applications to the Bin.
+You can also remove it from the Accessibility list in System Settings.
+</details>
+
+## Contributing
 
 Bug reports, ideas and pull requests are welcome. Please run `Scripts/test.sh` and try your
-change in the app before sending it. [CONTRIBUTING](CONTRIBUTING.md) has the rest.
+change in the app before sending it. [CONTRIBUTING](CONTRIBUTING.md) has the rest, and the
+[roadmap](ROADMAP.md) lists what might come next.
 
 ## Licence
 
 Louver is free and open source under the [MIT License](LICENSE). © 2026 Gary O’Neill.
 
+<br>
+
 <p align="center">
-  If Louver earns its place in your menu bar, a <a href="https://github.com/garyoneill/louver">star on GitHub</a>
-  helps other Mac users find it.
+  If Louver earns its place in your menu bar, a star helps other Mac users find it.<br><br>
+  <a href="https://github.com/garyoneill/louver"><img src="https://img.shields.io/badge/Star_on_GitHub-24292f?style=for-the-badge&logo=github&logoColor=white" alt="Star on GitHub"></a>
 </p>
