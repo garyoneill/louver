@@ -11,10 +11,12 @@
 
 <p align="center">
   <a href="https://github.com/garyoneill/louver/releases/latest/download/Louver-1.0.dmg"><img src="https://img.shields.io/badge/Download_for_macOS-2f6df6?style=for-the-badge&logo=apple&logoColor=white" alt="Download for macOS"></a>
-  <a href="https://github.com/garyoneill/louver"><img src="https://img.shields.io/badge/Star_on_GitHub-24292f?style=for-the-badge&logo=github&logoColor=white" alt="Star on GitHub"></a>
+  <a href="https://github.com/garyoneill/louver/stargazers"><img src="https://img.shields.io/github/stars/garyoneill/louver?style=for-the-badge&logo=github&logoColor=white&label=Stars&color=2f6df6&labelColor=24292f" alt="GitHub stars"></a>
   <br>
   <a href="https://buymeacoffee.com/garyoneill"><img src="https://img.shields.io/badge/Buy_me_a_coffee-24292f?style=for-the-badge&logo=buymeacoffee&logoColor=FFDD00" alt="Buy me a coffee"></a>
   <a href="https://x.com/garyoneill"><img src="https://img.shields.io/badge/Follow_on_X-24292f?style=for-the-badge&logo=x&logoColor=white" alt="Follow on X"></a>
+  <br>
+  <sub>Like it? Click <b>☆ Star</b> at the top right of this page.</sub>
 </p>
 
 <p align="center">
@@ -169,6 +171,14 @@ instead. On keyboards where ⌥ types letters, the welcome tour offers this in o
 </details>
 
 <details>
+<summary><b>Does it work with more than one display?</b></summary>
+<br>
+
+Yes. Hold Right ⌥ and press [ or ] to send the front window to the previous or next display.
+Every other layout works on whichever display the window is on.
+</details>
+
+<details>
 <summary><b>How do I remove Louver?</b></summary>
 <br>
 
@@ -184,11 +194,11 @@ change in the app before sending it. [CONTRIBUTING](CONTRIBUTING.md) has the res
 
 ## Support Louver
 
-Louver is free. If it earns its place on your Mac, a star helps other Mac users find it and a
-coffee helps keep it going. You can also follow me on X.
+Louver is free. If it earns its place on your Mac, click **☆ Star** at the top right of this
+page so other Mac users can find it. A coffee helps keep it going, and you can also follow me
+on X.
 
 <p align="center">
-  <a href="https://github.com/garyoneill/louver"><img src="https://img.shields.io/badge/Star_on_GitHub-24292f?style=for-the-badge&logo=github&logoColor=white" alt="Star on GitHub"></a>
   <a href="https://buymeacoffee.com/garyoneill"><img src="https://img.shields.io/badge/Buy_me_a_coffee-24292f?style=for-the-badge&logo=buymeacoffee&logoColor=FFDD00" alt="Buy me a coffee"></a>
   <a href="https://x.com/garyoneill"><img src="https://img.shields.io/badge/Follow_on_X-24292f?style=for-the-badge&logo=x&logoColor=white" alt="Follow on X"></a>
 </p>
